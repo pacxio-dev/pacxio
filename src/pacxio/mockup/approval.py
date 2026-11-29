@@ -66,11 +66,27 @@ def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "MISSING"
 
 
+def _asset_sha(path: Path) -> str:
+    if path.is_file():
+        return _sha(path)
+    # 纯开源云端模式下，付费矢量稿（*.svg）留在服务端不回传，但旁边的 *.meta.json 会同步回本机并记有精确 sha256
+    if path.suffix.lower() == ".svg":
+        meta = path.with_suffix(".meta.json")
+        if meta.is_file():
+            try:
+                sha = json.loads(meta.read_text(encoding="utf-8")).get("sha256")
+                if isinstance(sha, str) and len(sha) == 64:
+                    return sha
+            except (OSError, ValueError):
+                pass
+    return "MISSING"
+
+
 def design_fingerprint(directory: Path, job: Job) -> str:
     from pacxio.layout.clipshapes import is_builtin_clip
 
     assets = {
-        s: _sha(directory / s)
+        s: _asset_sha(directory / s)
         for s in sorted(
             {p.source for p in job.placements if p.source}
             | {p.clip for p in job.placements if p.clip and not is_builtin_clip(p.clip)}
