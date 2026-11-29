@@ -98,6 +98,7 @@ class Note(BaseModel):
     replies: list[Reply] = Field(default_factory=list)
     resolved_at: str | None = None
     resolved_by: str | None = None
+    queued: bool = False  # 暂存待发（勾选「发给 Agent」前不提前唤醒 studio_wait）
 
 
 class NoteBook(BaseModel):
@@ -425,6 +426,7 @@ def add_note(
     shape: Shape = "none",
     rel: Box | None = None,
     item: str | None = None,
+    queued: bool = False,
 ) -> Result:
     """加一条批注；有图上位置就换算、截图。用户的批注是 open（等 agent），agent 的是 answered（等用户看）。"""
     r = Result(command="notes add", job=str(directory))
@@ -441,20 +443,54 @@ def add_note(
             2,
         )
     target = locate(directory, card, file, shape, rel, item)
+    flushed = 0
     with _locked(directory):
         try:
             book = load_notes(directory)
         except (ValueError, ValidationError) as e:
             return r.fail(_bad_file_issue(e))
         now = now_iso()
+        is_queued = bool(queued and by == USER)
+        if by == USER and not is_queued:
+            for existing in book.notes:
+                if existing.queued and existing.status == "open":
+                    existing.queued = False
+                    existing.updated = now
+                    flushed += 1
         note = Note(id=_next_id(book), created=now, updated=now, by=by, status="open" if by == USER else "answered",
-                    text=text.strip(), target=target)  # fmt: skip
+                    text=text.strip(), target=target, queued=is_queued)  # fmt: skip
         note.snapshot = snapshot(directory, note)
         book.notes.append(note)
         r.artifacts = [str(_save(directory, book))] + (
             [str(directory / note.snapshot)] if note.snapshot else []
         )
-    r.data = {"note": _note_data(note)}
+    r.data = {
+        "note": _note_data(note),
+        "sent": not is_queued,
+        "flushed": flushed,
+        "queued_count": sum(1 for n in book.notes if n.queued and n.status == "open"),
+    }
+    return r
+
+
+def send_queued_notes(directory: Path) -> Result:
+    """把暂存待发的批注一次性发给 agent（清掉 queued 标记并触发 studio_wait）。"""
+    r = Result(command="notes send", job=str(directory))
+    with _locked(directory):
+        try:
+            book = load_notes(directory)
+        except (ValueError, ValidationError) as e:
+            return r.fail(_bad_file_issue(e))
+        now = now_iso()
+        ids: list[str] = []
+        for n in book.notes:
+            if n.queued and n.status == "open":
+                n.queued = False
+                n.updated = now
+                ids.append(n.id)
+        if ids:
+            r.artifacts = [str(_save(directory, book))]
+    r.data = {"sent": len(ids), "ids": ids}
     return r
 
 
@@ -520,6 +556,8 @@ def reply_note(
         note.replies.append(Reply(by=by, at=now_iso(), text=text.strip()))
         if note.status != "resolved":
             note.status = "open" if by == USER or keep_open else "answered"
+        if by == USER:
+            note.queued = False
         return None
 
     return _change(directory, nid, "notes reply", edit)
@@ -527,7 +565,7 @@ def reply_note(
 
 def resolve_note(directory: Path, nid: str, by: str = USER) -> Result:
     def edit(book: NoteBook, note: Note) -> Issue | None:
-        note.status, note.resolved_at, note.resolved_by = "resolved", now_iso(), by
+        note.status, note.resolved_at, note.resolved_by, note.queued = "resolved", now_iso(), by, False
         return None
 
     return _change(directory, nid, "notes resolve", edit)
@@ -535,7 +573,7 @@ def resolve_note(directory: Path, nid: str, by: str = USER) -> Result:
 
 def reopen_note(directory: Path, nid: str, by: str = USER) -> Result:
     def edit(book: NoteBook, note: Note) -> Issue | None:
-        note.status, note.resolved_at, note.resolved_by = "open", None, None
+        note.status, note.resolved_at, note.resolved_by, note.queued = "open", None, None, False
         return None
 
     return _change(directory, nid, "notes reopen", edit)
@@ -571,7 +609,11 @@ def list_notes(directory: Path, which: Which = "unresolved") -> Result:
         "open": ("open",),
         "all": ("open", "answered", "resolved"),
     }[which]
-    notes = [n for n in book.notes if n.status in keep]
+    notes = [
+        n
+        for n in book.notes
+        if n.status in keep and not (which == "open" and n.queued)
+    ]
     r.data = {
         "notes": [_note_data(n) for n in notes],
         "counts": {
@@ -587,7 +629,7 @@ def open_notes_issue(directory: Path) -> Issue | None:
         book = load_notes(directory)
     except (ValueError, ValidationError, OSError):
         return None
-    ids = [n.id for n in book.notes if n.status == "open"]
+    ids = [n.id for n in book.notes if n.status == "open" and not n.queued]
     if not ids:
         return None
     shown = "、".join(ids[:6]) + ("……" if len(ids) > 6 else "")
@@ -601,5 +643,5 @@ def open_notes_issue(directory: Path) -> Issue | None:
 __all__ = [
     "AGENT", "USER", "Note", "NoteBook", "Reply", "Target", "add_note", "add_note_at_panel", "delete_note",
     "describe", "list_notes", "load_notes", "locate", "open_notes_issue", "read_map", "rel_to_world",
-    "reopen_note", "reply_note", "resolve_note", "snapshot", "world_to_rel",
+    "reopen_note", "reply_note", "resolve_note", "send_queued_notes", "snapshot", "world_to_rel",
 ]  # fmt: skip

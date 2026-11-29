@@ -33,6 +33,7 @@
   </div>
   </div>
   <div class="banner" id="banner" hidden></div>
+  <div id="queued-bar" hidden></div>
   <div id="minimap" title="Click to jump to this area" data-l10n="title"></div>
   <div id="zoomctl">
     <button id="zoom-sharp" class="sharp" hidden title="The proof preview is 100 DPI. Zoom in and click to see the visible area at 200 DPI. Requests per image are limited." data-l10n="title text">Zoom for detail</button>
@@ -56,12 +57,18 @@
   <section class="pane" id="pane-files"></section>
 </aside>
 
-<div id="composer" class="popup" hidden>
-  <div class="b-where" id="composer-where"></div>
-  <textarea id="composer-text" rows="3" placeholder="What needs to change? (⌘↵ to save, Esc to cancel)" data-l10n="placeholder"></textarea>
-  <div class="b-actions">
-    <button class="btn primary" id="composer-save" data-l10n="text">Save</button>
-    <button class="btn" id="composer-cancel" data-l10n="text">Cancel</button>
+<div id="composer" class="popup composer-card" hidden>
+  <div class="c-head">
+    <div class="c-where" id="composer-where"></div>
+    <button class="x" id="composer-cancel" type="button" title="Cancel (Esc)" data-l10n="title">×</button>
+  </div>
+  <textarea id="composer-text" rows="3" placeholder="What needs to change? (⌘↵ to send, Esc to cancel)" data-l10n="placeholder"></textarea>
+  <div class="c-foot">
+    <label class="c-send-toggle">
+      <input type="checkbox" id="composer-send" checked>
+      <span id="composer-send-label" data-l10n="text">Send to agent</span>
+    </label>
+    <button class="c-submit" id="composer-save" type="button" title="Send to agent (⌘↵)" data-l10n="title" aria-label="Send to agent">↑</button>
   </div>
   <div class="b-err" id="composer-err"></div>
 </div>

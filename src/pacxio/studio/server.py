@@ -33,7 +33,15 @@ from pacxio.concept.service import choose_concept, confirm_flats, use_concept
 from pacxio.inventory import content_confirm
 from pacxio.messages import LANGS, LOCALES, display_name, lang, t, use_language
 from pacxio.model.common import Issue, Result
-from pacxio.notes import USER, add_note, delete_note, reopen_note, reply_note, resolve_note
+from pacxio.notes import (
+    USER,
+    add_note,
+    delete_note,
+    reopen_note,
+    reply_note,
+    resolve_note,
+    send_queued_notes,
+)
 from pacxio.studio.state import find_action, job_state
 from pacxio.visual.meta import now_iso
 from pacxio.zoom import zoom
@@ -561,10 +569,14 @@ class Handler(BaseHTTPRequestHandler):
                     2,
                 )
             card, file, item = body.get("card"), body.get("file"), body.get("item")
+            send = body.get("send", True)
             return add_note(d, text, USER, card if isinstance(card, str) else None,
                             file if isinstance(file, str) else None, shape,
                             tuple(float(v) for v in rel) if rel else None,  # type: ignore[arg-type]
-                            item if isinstance(item, str) else None)  # fmt: skip
+                            item if isinstance(item, str) else None,
+                            queued=not bool(send))  # fmt: skip
+        if path == "/api/notes/send":
+            return send_queued_notes(d)
         parts = path.split("/")
         if len(parts) != 5 or parts[:3] != ["", "api", "notes"] or not NOTE_ID.match(parts[3]):
             return None

@@ -1483,6 +1483,30 @@ function positionPopup(node, x, y) {
   node.style.top = `${clamp(y - 10, 56, innerHeight - h - 8)}px`;
 }
 
+function queuedNotesCount() {
+  return ((state && state.notes) || []).filter((n) => n.status === "open" && n.queued).length;
+}
+
+function syncComposerSendUI() {
+  const sendBox = $("#composer-send");
+  const label = $("#composer-send-label");
+  const btn = $("#composer-save");
+  if (!sendBox || !label || !btn) return;
+  const q = queuedNotesCount();
+  label.textContent = q ? tr("Send to agent (+{1} queued)", q) : tr("Send to agent");
+  if (sendBox.checked) {
+    btn.textContent = "↑";
+    btn.classList.remove("save-only");
+    btn.title = tr("Send to agent (⌘↵)");
+    btn.setAttribute("aria-label", tr("Send to agent"));
+  } else {
+    btn.textContent = tr("Queue");
+    btn.classList.add("save-only");
+    btn.title = tr("Queue note to send later (⌘↵)");
+    btn.setAttribute("aria-label", tr("Queue"));
+  }
+}
+
 function openComposer(x, y, target, draft) {
   cancelComposer();
   closeBubble();
@@ -1492,6 +1516,7 @@ function openComposer(x, y, target, draft) {
   $("#composer-where").textContent = what;
   $("#composer-err").textContent = "";
   $("#composer-text").value = "";
+  syncComposerSendUI();
   $("#composer").hidden = false;
   positionPopup($("#composer"), x, y);
   $("#composer-text").focus();
@@ -1504,18 +1529,65 @@ function cancelComposer() {
   $("#composer").hidden = true;
 }
 
+async function deliverToAgent({ note = null, sentCount = 1, isReply = false } = {}) {
+  const linkStatus = agentLink && agentLink.status;
+  if (linkStatus === "waiting") {
+    toast(
+      sentCount > 1
+        ? tr("Sent {1} notes to your agent — working on it.", sentCount)
+        : tr("Sent to your agent — working on it.")
+    );
+    return;
+  }
+  const count = Math.max(
+    sentCount,
+    ((state && state.notes) || []).filter((n) => n.status === "open" && !n.queued).length
+  );
+  const snippet = note && note.text ? ` (${note.where ? `${note.where}: ` : ""}${note.text.slice(0, 120)})` : "";
+  const text =
+    count <= 1 && snippet
+      ? tr(
+          "New Workbench note{1}. Run pacxio notes list \"{2}\" --open, apply the change using its location and screenshot, then reply with pacxio notes reply.",
+          snippet,
+          state.job_dir
+        )
+      : tr(
+          "There are {1} open notes in the Workbench. Run pacxio notes list \"{2}\" --open, use the locations and screenshots to make changes, then reply with pacxio notes reply.",
+          count,
+          state.job_dir
+        );
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(
+      isReply
+        ? tr("Reply saved and copied — paste in chat (⌘V) to notify your agent.")
+        : tr("Saved and copied — paste in chat (⌘V) to notify your agent.")
+    );
+  } catch (_) {
+    toast(tr("Saved. Tell your agent in chat to review the open notes."));
+  }
+}
+
 async function saveComposer() {
   const text = $("#composer-text").value.trim();
   if (!text) {
     $("#composer-err").textContent = tr("Describe what needs to change");
     return;
   }
+  const sendBox = $("#composer-send");
+  const send = !sendBox || sendBox.checked;
   const btn = $("#composer-save");
   btn.disabled = true;
   try {
-    const d = await post("/api/notes", { ...composing.target, text });
+    const d = await post("/api/notes", { ...composing.target, text, send });
     cancelComposer();
-    toast(tr("Saved {1}: {2}", d.data.note.id, d.data.note.where));
+    if (send) {
+      if (sendBox) sendBox.checked = true;
+      await deliverToAgent({ note: d.data.note, sentCount: 1 + (d.data.flushed || 0) });
+    } else {
+      const q = d.data.queued_count || 1;
+      toast(tr("Queued ({1} pending). Check “Send to agent” when ready to send all together.", q));
+    }
   } catch (err) {
     $("#composer-err").textContent = err.message;
   } finally {
@@ -1525,6 +1597,7 @@ async function saveComposer() {
 window.addEventListener("resize", () => repositionBubble());
 $("#composer-save").addEventListener("click", saveComposer);
 $("#composer-cancel").addEventListener("click", cancelComposer);
+if ($("#composer-send")) $("#composer-send").addEventListener("change", syncComposerSendUI);
 $("#composer-text").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
     e.preventDefault();
@@ -1549,7 +1622,7 @@ function noteRel(n) {
 
 function noteMarker(n, rel) {
   const pin = n.target.shape === "pin";
-  const node = el("div", `${pin ? "npin" : "nbox"} ${n.status}`);
+  const node = el("div", `${pin ? "npin" : "nbox"} ${n.status}${n.queued ? " queued" : ""}`);
   node.dataset.note = n.id;
   node.title = `${n.id}：${n.text}`;
   if (pin) {
@@ -1642,7 +1715,7 @@ function openBubble(id, anchor) {
   const b = $("#bubble");
   b.replaceChildren();
   const head = el("div", "b-head");
-  const [label, tone] = NOTE_STATUS[n.status];
+  const [label, tone] = n.queued ? [tr("Queued"), "wait"] : NOTE_STATUS[n.status];
   head.append(el("b", null, n.id), chip(label, tone), el("span", "who", `${who(n.by)} · ${noteTime(n)}`));
   const x = el("button", "x", "×");
   x.title = tr("Collapse (Esc)");
@@ -1683,6 +1756,7 @@ function openBubble(id, anchor) {
       await post(`/api/notes/${n.id}/reply`, { text });
       const fresh = $("#bubble textarea");
       if (fresh) fresh.value = "";
+      await deliverToAgent({ note: { ...n, text }, sentCount: 1, isReply: true });
     };
     ta.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -1748,18 +1822,47 @@ function focusNote(id) {
   setTimeout(() => openBubble(id, world.querySelector(`[data-note="${id}"]`)), 320);
 }
 
-async function tellAgent() {
-  const waiting = (state.notes || []).filter((n) => n.status === "open").length;
-  const text = tr("There are {1} open notes in the Workbench. Run pacxio notes list \"{2}\" --open, use the locations and screenshots to make changes, then reply with pacxio notes reply.", waiting, state.job_dir);
+async function flushQueuedNotes() {
+  const q = queuedNotesCount();
+  if (!q) return;
   try {
-    await navigator.clipboard.writeText(text);
-    toast(tr("Copied. Paste into your chat with the agent."));
-  } catch (_) {
-    window.prompt(tr("Copy this message and send it to the agent:"), text);
+    const d = await post("/api/notes/send", {});
+    await deliverToAgent({ sentCount: (d.data && d.data.sent) || q });
+  } catch (err) {
+    toast(err.message);
   }
 }
 
+function renderQueuedBar() {
+  const bar = $("#queued-bar");
+  if (!bar) return;
+  const q = queuedNotesCount();
+  if (!q) {
+    bar.hidden = true;
+    bar.replaceChildren();
+    return;
+  }
+  bar.replaceChildren();
+  bar.append(el("span", null, tr("{1} queued note(s)", q)));
+  const btn = el("button", "btn primary", tr("Send all to agent ↑"));
+  btn.addEventListener("click", flushQueuedNotes);
+  bar.append(btn);
+  bar.hidden = false;
+}
+
+async function tellAgent() {
+  const queued = queuedNotesCount();
+  if (queued) {
+    try {
+      await post("/api/notes/send", {});
+    } catch (_) {}
+  }
+  const waiting = (state.notes || []).filter((n) => n.status === "open").length;
+  await deliverToAgent({ sentCount: waiting });
+}
+
 function renderNotesPane(st) {
+  renderQueuedBar();
   const pane = $("#pane-notes");
   pane.replaceChildren();
   const notes = st.notes || [];
@@ -1804,7 +1907,7 @@ function renderNotesPane(st) {
 function noteItem(n) {
   const box = el("div", "nitem");
   const head = el("div", "head");
-  const [label, tone] = NOTE_STATUS[n.status];
+  const [label, tone] = n.queued ? [tr("Queued"), "wait"] : NOTE_STATUS[n.status];
   head.append(el("b", null, n.id), chip(label, tone), el("span", "who", `${who(n.by)} · ${noteTime(n)}`));
   box.append(head, el("div", "where", n.where), el("div", "text", n.text));
   const last = n.replies[n.replies.length - 1];

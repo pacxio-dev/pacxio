@@ -53,6 +53,14 @@ def revision_of(directory: Path) -> str:
             try:
                 raw = path.read_bytes()
                 value = json.loads(raw)
+                if name == "review/notes.json" and isinstance(value, dict) and isinstance(value.get("notes"), list):
+                    visible = [
+                        n for n in value["notes"] if not (isinstance(n, dict) and n.get("queued"))
+                    ]
+                    if not visible:
+                        digest.update(b"<absent>")
+                        break
+                    value = {**value, "notes": visible}
                 digest.update(json.dumps(value, sort_keys=True, ensure_ascii=False).encode())
                 break
             except FileNotFoundError:
