@@ -39,7 +39,7 @@ class Finding(BaseModel):
 class Report(BaseModel):
     job: str
     findings: list[Finding] = Field(default_factory=list)
-    # 实际执行过的规则 / 被跳过的规则及原因（如缺 Ghostscript：规格 12 节要求报告里标明"未执行"）
+    # 实际执行过的规则 / 被跳过的规则及原因（如缺少印刷总文件或分色渲染失败：规格 12 节要求报告里标明"未执行"）
     executed: list[str] = Field(default_factory=list)
     skipped: dict[str, str] = Field(default_factory=dict)
     degraded_color: bool = False

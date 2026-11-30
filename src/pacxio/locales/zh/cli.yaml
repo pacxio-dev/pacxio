@@ -140,6 +140,7 @@ Change material preset (the box switches between carton board and corrugated): �
 : 改瓦楞 job 的面纸：刀版确认图、3D 按纸色显示（油墨压在牛皮色上），规格书写明。
 Change the stacking order.: 调整叠放次序。
 Check dependencies, Ghostscript and profiles; report what is missing and how to install it.: 检查依赖、Ghostscript、配置档，输出缺什么、怎么装。
+Check dependencies, separation renderer and profiles; report what is missing and how to install it.: 检查依赖、分色渲染器、配置档，输出缺什么、怎么装。
 Check the image for text with tesseract (optional, English only): 用 tesseract 检查图里是否有文字（可选，只识别英文）
 Choose one of --chroma-key (pure green) and --remove-bg (light plain background): --chroma-key（纯绿底）和 --remove-bg（浅色普通底）只能选一个
 Choose which category's reference table this job uses.: 指定这个 job 用哪个品类的常规参考表。
@@ -394,6 +395,7 @@ Placement id to move: 要移动的放置 id
 Print CMYK (0–100), e.g. 75,0,40,0: 印刷用的 CMYK（0–100），如 75,0,40,0
 Print machine-readable JSON: 输出机器可读的 JSON
 'Python {python}  Ghostscript: {gs}  Fonts: {font}': 'Python {python}  Ghostscript: {gs}  字体: {font}'
+'Python {python}  Separations: {sep}  Fonts: {font}': 'Python {python}  分色渲染: {sep}  字体: {font}'
 'Quick iteration: only the flat preview preview.png and the dieline SVG, no preflight.': 快速迭代：只出展开图预览 preview.png 与刀版 SVG，不跑印前检查。
 RGB 0–1, e.g. 1,0,0: RGB 0–1，如 1,0,0
 Raised pattern SVG (lettering, border, ornament; same artboard as the outline): 凸起图案 SVG（字、边、纹样；和外形同一个画板）

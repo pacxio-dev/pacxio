@@ -417,19 +417,19 @@ def _emit(result: Result, as_json: bool) -> None:
 @env_app.command(
     "check",
     help=t(
-        "Check dependencies, Ghostscript and profiles; report what is missing and how to install it."
+        "Check dependencies, separation renderer and profiles; report what is missing and how to install it."
     ),
 )
 def env_check(json_out: JsonOpt = False) -> None:
-    """检查依赖、Ghostscript、配置档，输出缺什么、怎么装。"""
+    """检查依赖、分色引擎、配置档，输出缺什么、怎么装。"""
     r = api.check_env()
     if not json_out:
         d: dict[str, Any] = r.data
         typer.echo(
             t(
-                "Python {python}  Ghostscript: {gs}  Fonts: {font}",
+                "Python {python}  Separations: {sep}  Fonts: {font}",
                 python=d["python"],
-                gs=d.get("ghostscript") or t("not installed"),
+                sep=d.get("separations") or d.get("ghostscript") or t("not installed"),
                 font=d.get("font") or t("not downloaded"),
             )
         )

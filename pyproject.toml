@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pacxio"
-version = "0.0.15"
+version = "0.0.16"
 description = "Packaging prepress for coding agents: dielines, 3D, print-ready factory files"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -72,9 +72,9 @@ plugins = ["pydantic.mypy"]
 module = ["pacxio_pro", "pacxio_pro.*"]
 ignore_missing_imports = true
 
-# uharfbuzz / fontTools 没有类型存根
+# uharfbuzz / fontTools / pypdfium2 没有类型存根
 [[tool.mypy.overrides]]
-module = ["uharfbuzz", "fontTools.*", "svgelements"]
+module = ["uharfbuzz", "fontTools.*", "svgelements", "pypdfium2", "pypdfium2.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

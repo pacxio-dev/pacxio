@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -128,20 +127,11 @@ def check_env() -> Result:
                     ),
                 )
             )
-    gs = shutil.which("gs")
-    # 开源版（local 为假）：分色、ICC、开源印刷字体都在云端，本机不用装
-    checks["ghostscript"] = gs if local else "cloud"
+    # 开源版（local 为假）：分色、ICC、开源印刷字体都在云端，本机不用装；
+    # 完整版（local 为真）：内置 pikepdf + pypdfium2 线性分色渲染，无需外部 Ghostscript
+    checks["separations"] = "builtin (pypdfium2)" if local else "cloud"
+    checks["ghostscript"] = "builtin (pypdfium2)" if local else "cloud"
     checks["composition"] = "local" if local else "cloud"
-    if gs is None and local:
-        r.warnings.append(
-            Issue(
-                id="ENV",
-                message=t(
-                    "Ghostscript not found: separation checks (B02, F01) are skipped and marked in the report"
-                ),
-                fix="macOS: brew install ghostscript",
-            )
-        )
     try:
         prof = load_profile("default")
         name = display_name(prof.name) if prof.id == "default" else prof.name
