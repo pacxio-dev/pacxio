@@ -122,7 +122,9 @@ def install(
     cmd, args = server_command()
     r.data = {"client": client, "scope": scope, "command": [cmd, *args]}
     if client == "claude-code" and scope == "user":
-        claude = shutil.which("claude")
+        from pacxio.plugin_setup import find_agent_cli
+
+        claude = find_agent_cli("claude")
         line = ["claude", "mcp", "add", "-s", "user", NAME, "--", cmd, *args]
         r.data["run"] = line
         if not yes:
@@ -142,9 +144,16 @@ def install(
                 ),
                 2,
             )
-        done = subprocess.run([claude, *line[1:]], capture_output=True, text=True, timeout=60)
+        done = subprocess.run(
+            [claude, *line[1:]],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
         if done.returncode != 0:
-            return r.fail(Issue(id="MCP", message=(done.stderr or done.stdout).strip()[-1000:],
+            return r.fail(Issue(id="MCP", message=((done.stderr or "") or (done.stdout or "")).strip()[-1000:],
                                 fix=t("If it is already installed, run claude mcp remove -s user pacxio first")), 1)  # fmt: skip
         r.data["written"] = True
         return r
@@ -230,17 +239,29 @@ def _handshake(
     environment = os.environ.copy()
     environment.update(env or {})
     environment["PACXIO_NO_UPDATE"] = "1"
-    done = subprocess.run(cmd, input="\n".join(json.dumps(m) for m in msgs) + "\n", capture_output=True,
-                          text=True, timeout=DOCTOR_TIMEOUT_S, env=environment, cwd=cwd)  # fmt: skip
+    environment.setdefault("PYTHONUTF8", "1")
+    environment.setdefault("PYTHONIOENCODING", "utf-8")
+    done = subprocess.run(
+        cmd,
+        input="\n".join(json.dumps(m) for m in msgs) + "\n",
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=DOCTOR_TIMEOUT_S,
+        env=environment,
+        cwd=cwd,
+    )
     replies = {}
-    for line in done.stdout.splitlines():
+    for line in (done.stdout or "").splitlines():
         try:
             m = json.loads(line)
         except ValueError:
             return {"ok": False, "why": t("Non-protocol output on stdout: {line}", line=line[:200])}
-        replies[m.get("id")] = m
+        if isinstance(m, dict):
+            replies[m.get("id")] = m
     if 1 not in replies or "result" not in replies[1]:
-        return {"ok": False, "why": (done.stderr or t("No response")).strip()[-500:]}
+        return {"ok": False, "why": ((done.stderr or "").strip() or t("No response"))[-500:]}
     info = replies[1]["result"]
     return {"ok": True, "version": info.get("serverInfo", {}).get("version"), "protocol": info.get("protocolVersion"),
             "tools": len(replies.get(2, {}).get("result", {}).get("tools", [])),
@@ -260,12 +281,12 @@ def _registered(project: Path) -> list[dict[str, Any]]:
             is_file = False
         if is_file:
             try:
-                entry = (json.loads(path.read_text(encoding="utf-8")).get("mcpServers") or {}).get(
-                    NAME
-                )
+                raw_json = json.loads(path.read_text(encoding="utf-8"))
+                servers = raw_json.get("mcpServers") if isinstance(raw_json, dict) else None
+                entry = servers.get(NAME) if isinstance(servers, dict) else None
             except (OSError, ValueError, AttributeError):
                 entry = None
-            if entry:
+            if isinstance(entry, dict):
                 out.append(
                     {
                         "client": client,
@@ -282,12 +303,12 @@ def _registered(project: Path) -> list[dict[str, Any]]:
         import tomllib
 
         try:
-            entry = (tomllib.loads(codex.read_text(encoding="utf-8")).get("mcp_servers") or {}).get(
-                NAME
-            )
-        except (OSError, tomllib.TOMLDecodeError):
+            raw_toml = tomllib.loads(codex.read_text(encoding="utf-8"))
+            servers = raw_toml.get("mcp_servers") if isinstance(raw_toml, dict) else None
+            entry = servers.get(NAME) if isinstance(servers, dict) else None
+        except (OSError, tomllib.TOMLDecodeError, AttributeError):
             entry = None
-        if entry:
+        if isinstance(entry, dict):
             out.append(
                 {
                     "client": "codex",
@@ -315,7 +336,7 @@ def _plugins() -> list[dict[str, Any]]:
         entry = json.loads(mcp.read_text(encoding="utf-8"))["mcpServers"][NAME]
     except (OSError, ValueError, KeyError, TypeError):
         entry = None
-    if entry:
+    if isinstance(entry, dict):
         for client, state in (
             (t("claude-code (plugin)"), _claude_state),
             (t("codex (plugin)"), _codex_state),
@@ -329,7 +350,7 @@ def _plugins() -> list[dict[str, Any]]:
             agy_entry = json.loads(agy_mcp.read_text(encoding="utf-8"))["mcpServers"][NAME]
         except (OSError, ValueError, KeyError, TypeError):
             agy_entry = None
-        if agy_entry:
+        if isinstance(agy_entry, dict):
             out.append({
                 "client": t("antigravity (plugin)"),
                 "file": str(agy_mcp),

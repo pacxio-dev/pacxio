@@ -804,14 +804,24 @@ def run(directory: Path, port: int = 0) -> None:
 
     if threading.current_thread() is threading.main_thread():
         signal.signal(signal.SIGTERM, _stop)
-    print(
-        t(
-            "pacxio Workbench: {url} (job {job}; press Ctrl+C to quit)",
-            url=studio.url,
-            job=studio.directory,
-        ),
-        flush=True,
-    )
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
+    try:
+        print(
+            t(
+                "pacxio Workbench: {url} (job {job}; press Ctrl+C to quit)",
+                url=studio.url,
+                job=studio.directory,
+            ),
+            flush=True,
+        )
+    except (OSError, UnicodeError):
+        pass
     try:
         studio.serve_forever()
     except KeyboardInterrupt:

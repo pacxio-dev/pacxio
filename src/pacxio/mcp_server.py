@@ -664,6 +664,15 @@ def serve(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> None:
     """Serve requests while bounded waits remain cancellable; stdout is JSON-RPC only."""
     from pacxio.studio.bridge import WAIT_CANCEL
 
+    for stream, err_mode in ((stdin, "replace"), (stdout, "replace")):
+        if stream in (sys.stdin, sys.stdout):
+            reconfigure = getattr(stream, "reconfigure", None)
+            if callable(reconfigure):
+                try:
+                    reconfigure(encoding="utf-8", errors=err_mode)
+                except (OSError, ValueError, AttributeError):
+                    pass
+
     output_lock = threading.Lock()
     pending: dict[Any, tuple[threading.Event, threading.Thread]] = {}
 

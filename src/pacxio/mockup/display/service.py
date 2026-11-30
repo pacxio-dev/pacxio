@@ -126,6 +126,9 @@ def prepare_display(scene_path: Path, style: str) -> tuple[dict[str, Any], list[
                 if _sha(dst) != records[rel]["sha256"]:
                     raise ValueError("Source changed while snapshotting")
             cache = root / ".display-cache"
+            child_env = os.environ.copy()
+            child_env.setdefault("PYTHONUTF8", "1")
+            child_env.setdefault("PYTHONIOENCODING", "utf-8")
             proc = subprocess.run(
                 [
                     sys.executable,
@@ -138,8 +141,11 @@ def prepare_display(scene_path: Path, style: str) -> tuple[dict[str, Any], list[
                 ],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=BUILD_TIMEOUT_SECONDS,
                 check=True,
+                env=child_env,
             )
             info = json.loads(proc.stdout)
             info["key"] = key

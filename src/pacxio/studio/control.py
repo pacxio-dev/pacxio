@@ -69,8 +69,10 @@ def _public(info: dict[str, Any], **extra: Any) -> dict[str, Any]:
 
 def _log_tail(directory: Path) -> str:
     try:
-        return (studio_dir(directory) / LOG_FILE).read_text(encoding="utf-8")[-LOG_TAIL_CHARS:]
-    except OSError:
+        return (studio_dir(directory) / LOG_FILE).read_text(encoding="utf-8", errors="replace")[
+            -LOG_TAIL_CHARS:
+        ]
+    except (OSError, UnicodeError):
         return ""
 
 
@@ -141,10 +143,14 @@ def _spawn(directory: Path, port: int) -> _Process:
         "--port",
         str(port),
     ]
+    child_env = os.environ.copy()
+    child_env.setdefault("PYTHONUTF8", "1")
+    child_env.setdefault("PYTHONIOENCODING", "utf-8")
     kwargs: dict[str, Any] = {
         "stdin": subprocess.DEVNULL,
         "stdout": log,
         "stderr": subprocess.STDOUT,
+        "env": child_env,
     }
     if os.name == "nt":  # 不随调用它的命令一起退出
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS  # type: ignore[attr-defined]

@@ -253,11 +253,57 @@ def _agent_commands(agent: str, root: Path, installed: bool, has_market: bool) -
     return [*add, ["codex", "plugin", "add", sel]]
 
 
+def find_agent_cli(cmd: str) -> str | None:
+    """Locate an agent CLI on PATH first, then probe common user/native installer directories.
+
+    Rescues fresh Windows/macOS terminals where Claude Code / Codex / agy was just installed
+    into ~/.local/bin, ~/.claude/local, %APPDATA%\\npm, or /opt/homebrew/bin before PATH refreshed.
+    """
+    hit = shutil.which(cmd)
+    if hit:
+        return hit
+    home = _home_dir()
+    dirs: list[Path] = [home / ".local" / "bin"]
+    if cmd == "claude":
+        dirs.append(home / ".claude" / "local")
+    if sys.platform.startswith("win"):
+        local_app = os.environ.get("LOCALAPPDATA")
+        app_data = os.environ.get("APPDATA")
+        if local_app:
+            dirs.extend([Path(local_app) / "Programs" / cmd, Path(local_app) / cmd])
+        if app_data:
+            dirs.append(Path(app_data) / "npm")
+        names = (f"{cmd}.exe", f"{cmd}.cmd", f"{cmd}.bat", cmd)
+    else:
+        dirs.extend([Path("/opt/homebrew/bin"), Path("/usr/local/bin"), home / ".npm-global" / "bin"])
+        names = (cmd,)
+    for d in dirs:
+        for name in names:
+            cand = d / name
+            try:
+                if cand.is_file() and (sys.platform.startswith("win") or os.access(cand, os.X_OK)):
+                    return str(cand)
+            except OSError:
+                continue
+    return None
+
+
 def _run(line: list[str]) -> subprocess.CompletedProcess[str]:
-    exe = shutil.which(line[0])
+    exe = find_agent_cli(line[0])
     if exe is None:
         raise FileNotFoundError(line[0])
-    return subprocess.run([exe, *line[1:]], capture_output=True, text=True, timeout=CLI_TIMEOUT_S)
+    env = os.environ.copy()
+    env.setdefault("PYTHONUTF8", "1")
+    env.setdefault("PYTHONIOENCODING", "utf-8")
+    return subprocess.run(
+        [exe, *line[1:]],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=CLI_TIMEOUT_S,
+        env=env,
+    )
 
 
 def _claude_state() -> tuple[bool, bool]:
@@ -295,7 +341,7 @@ def _antigravity_state() -> tuple[bool, bool]:
 
 
 def _antigravity_detected() -> bool:
-    if shutil.which("agy"):
+    if find_agent_cli("agy"):
         return True
     for path in (_antigravity_dir(), _home_dir() / ".gemini" / "antigravity"):
         try:
@@ -373,8 +419,8 @@ def _fonts_ready() -> bool:
 
 
 def detect_agents() -> list[str]:
-    """本机能运行的 agent：PATH 上的 claude / codex，或 Antigravity（agy / ~/.gemini/config）。"""
-    found = [a for a in CLI if shutil.which(CLI[a])]
+    """本机能运行的 agent：PATH 或常见安装目录上的 claude / codex，或 Antigravity（agy / ~/.gemini/config）。"""
+    found = [a for a in CLI if find_agent_cli(CLI[a])]
     if _antigravity_detected():
         found.append("antigravity")
     return found
@@ -488,11 +534,23 @@ def setup(
             Issue(id="SETUP", message=t("Not installed yet: check data.steps, then add --yes"))
         )
         return r
-    missing = [a for a in cli_agents if shutil.which(CLI[a]) is None]
+    missing = [a for a in cli_agents if find_agent_cli(CLI[a]) is None]
     if missing:
         a = missing[0]
-        return r.fail(Issue(id="SETUP", message=t("{cli} command not found", cli=CLI[a]),
-                            fix=t("Install {label} first and check that {cli} runs in the terminal", label=LABEL[a], cli=CLI[a])), 3)  # fmt: skip
+        fallback = (
+            t(
+                "Install {label} first (or open a new terminal so {cli} is on PATH), or write a project-level .mcp.json directly with: pacxio mcp install --client claude-code --scope project --yes",
+                label=LABEL[a],
+                cli=CLI[a],
+            )
+            if a == "claude-code"
+            else t(
+                "Install {label} first and check that {cli} runs in the terminal",
+                label=LABEL[a],
+                cli=CLI[a],
+            )
+        )
+        return r.fail(Issue(id="SETUP", message=t("{cli} command not found", cli=CLI[a]), fix=fallback), 3)
     plugin_cmd: list[str] | None = None
     if cli_agents:
         try:
@@ -507,7 +565,7 @@ def setup(
             ran.append({"run": line, "code": done.returncode})
             if done.returncode != 0:
                 r.data["ran"] = ran
-                return r.fail(Issue(id="SETUP", message=t("{cmd} failed: {tail}", cmd=" ".join(line), tail=(done.stderr or done.stdout).strip()[-800:]),
+                return r.fail(Issue(id="SETUP", message=t("{cmd} failed: {tail}", cmd=" ".join(line), tail=((done.stderr or "") or (done.stdout or "")).strip()[-800:]),
                                     fix=t("Run this command by hand to see the full error; the plugin folder is {root}", root=root)), 1)  # fmt: skip
         r.data["ran"] = ran
     if has_agy:
@@ -553,6 +611,19 @@ def setup(
             ),
         )
     )
+    if cloud_mode:
+        from pacxio.cloud import config as cloud_config
+
+        if not cloud_config.login().token:
+            r.warnings.append(
+                Issue(
+                    id="CLOUD_LOGIN",
+                    message=t(
+                        "Optional: run a quick email-code sign-in now (no extra setup) so your first cloud render runs without pausing"
+                    ),
+                    fix="pacxio login",
+                )
+            )
     return r
 
 
@@ -570,11 +641,20 @@ def _fetch_fonts(r: Result) -> str:
             )
         )
         return "missing-script"
+    env = os.environ.copy()
+    env.setdefault("PYTHONUTF8", "1")
+    env.setdefault("PYTHONIOENCODING", "utf-8")
     done = subprocess.run(
-        [sys.executable, str(script)], capture_output=True, text=True, timeout=1800
+        [sys.executable, str(script)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=1800,
+        env=env,
     )
     if done.returncode != 0 or not _fonts_ready():
-        r.warnings.append(Issue(id="FONT", message=t("Font download failed: ") + (done.stderr or done.stdout).strip()[-500:],
+        r.warnings.append(Issue(id="FONT", message=t("Font download failed: ") + ((done.stderr or "") or (done.stdout or "")).strip()[-500:],
                                 fix=t("When online, run: {python} {script}", python=sys.executable, script=script)))  # fmt: skip
         return "failed"
     return "downloaded"
@@ -586,6 +666,7 @@ __all__ = [
     "build_antigravity_plugin",
     "build_plugin",
     "detect_agents",
+    "find_agent_cli",
     "plugin_home",
     "setup",
 ]

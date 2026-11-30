@@ -27,8 +27,8 @@ Rerun this command so both sides match: 重跑这条命令，让两边一致
 Run it again; if it keeps failing, send us this message: 重跑一次；一直失败请把这段信息发给我们
 Run this command again: 重跑一次这条命令
 Sign in again with `pacxio login`: 运行 `pacxio login` 重新登录
-? 'Sign in to the pacxio cloud service first: open {url} in a browser, sign in with an email code (the first time creates the account), check the code {code} and click Approve (valid for 15 minutes)'
-: 要先登录 pacxio 云端服务：在浏览器打开 {url} ，用邮箱验证码登录（第一次就是注册），核对代码 {code} 后点 Approve（15 分钟内有效）
+? 'Sign in to pacxio to run cloud rendering and prepress (quick email-code sign-in, no extra setup): open {url} in a browser, enter your email code (creates your account on first sign-in), confirm code {code} and click Approve (valid for 15 minutes)'
+: 先登录 pacxio 以运行云端渲染与印前合成（邮箱验证码快速注册登录，无需额外操作）：在浏览器打开 {url} ，输入邮箱验证码（首次登录即自动注册），核对代码 {code} 后点 Approve（15 分钟内有效）
 Sign in with `pacxio login`, then try again: 运行 `pacxio login` 登录后再试
 'Signed in: {email}': 已登录：{email}
 'The cloud command returned no result: {tail}': 云端命令没有返回结果：{tail}
@@ -39,8 +39,8 @@ The cloud service does not accept this sign-in (token invalid, revoked or expire
 The open-source version has no closed module {name}: 开源版没有闭源模块 {name}
 The sign-in code expired (it must be approved within 15 minutes): 登录代码过期了（15 分钟内要确认）
 The sign-in was declined in the browser: 在浏览器里拒绝了这次登录
-? The user signs in and approves in the browser themselves (the agent cannot approve for them), then rerun this command; or run `pacxio login` and wait for it to finish
-: 请用户本人在浏览器里登录并确认（agent 不能替用户确认），确认后重跑这条命令；也可以运行 `pacxio login` 等它完成
+? Share the link and code with the user so they can click Approve in their browser (the agent cannot approve for them), then ask them to reply when done and rerun this command; or run `pacxio login` in a terminal to open the browser automatically
+: 请把上面的链接和代码直接发给用户，让用户本人在浏览器里点 Approve（agent 不能替用户确认），完成后请用户回复确认并重跑这条命令；用户也可以直接在终端运行 `pacxio login` 自动打开浏览器完成登录
 This job still has a command running in the cloud: 这个 job 在云端还有命令没跑完
 To sign in, rerun this command or run `pacxio login`: 要登录的话重跑这条命令，或运行 `pacxio login`
 Try again later; if it keeps failing, send us this message: 稍后重试；一直出错请把这段信息发给我们

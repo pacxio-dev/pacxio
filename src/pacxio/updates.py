@@ -80,10 +80,19 @@ def eligibility() -> dict[str, Any]:
         if not uv:
             return reject("uv_not_found")
         result["uv_path"] = str(Path(uv).absolute())
-        tool_dir = subprocess.run(
-            [uv, "tool", "dir", "--no-config"], capture_output=True, text=True,
-            stdin=subprocess.DEVNULL, timeout=2, check=True,
-        ).stdout.strip()
+        tool_dir = (
+            subprocess.run(
+                [uv, "tool", "dir", "--no-config"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                stdin=subprocess.DEVNULL,
+                timeout=2,
+                check=True,
+            ).stdout
+            or ""
+        ).strip()
         if prefix != (Path(tool_dir) / "pacxio").resolve():
             return reject("not_uv_managed")
         receipt = tomllib.loads((prefix / "uv-receipt.toml").read_text(encoding="utf-8"))
@@ -246,7 +255,14 @@ def _latest_release() -> dict[str, str] | None:
 def _child_env() -> dict[str, str]:
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("UV_", "PIP_")) and key not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")}
-    env.update(PACXIO_NO_UPDATE="1", PACXIO_CLOUD="0", UV_HTTP_TIMEOUT="8", UV_HTTP_RETRIES="0")
+    env.update(
+        PACXIO_NO_UPDATE="1",
+        PACXIO_CLOUD="0",
+        UV_HTTP_TIMEOUT="8",
+        UV_HTTP_RETRIES="0",
+        PYTHONUTF8="1",
+        PYTHONIOENCODING="utf-8",
+    )
     return env
 
 
@@ -264,7 +280,8 @@ def _install_candidate(context: dict[str, Any], path: Path, release: dict[str, s
     ]
     for command in commands:
         done = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT, text=True, timeout=INSTALL_TIMEOUT_S,
+                              stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                              errors="replace", timeout=INSTALL_TIMEOUT_S,
                               env=env, check=True, cwd=path.parent)
         if done.stdout:
             print(done.stdout[-4000:], file=sys.stderr, flush=True)
@@ -301,8 +318,9 @@ serve()
         env = _child_env()
         cwd = state_dir() if state_dir().is_dir() else Path.home()
         cli = subprocess.run([str(python), "-I", "-m", "pacxio", "--help"],
-                             capture_output=True, text=True, timeout=timeout_s, env=env, cwd=cwd)
-        if cli.returncode or not cli.stdout.strip():
+                             capture_output=True, text=True, encoding="utf-8", errors="replace",
+                             timeout=timeout_s, env=env, cwd=cwd)
+        if cli.returncode or not (cli.stdout or "").strip():
             return False
         remaining = timeout_s - (time.monotonic() - started)
         if remaining <= 0:
@@ -310,11 +328,12 @@ serve()
         done = subprocess.run(
             [str(python), "-I", "-c", probe, version],
             input="\n".join(json.dumps(item) for item in messages) + "\n",
-            capture_output=True, text=True, timeout=remaining, env=env, cwd=cwd,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=remaining, env=env, cwd=cwd,
         )
         if done.returncode:
             return False
-        replies = {item["id"]: item for item in (json.loads(line) for line in done.stdout.splitlines()) if "id" in item}
+        replies = {item["id"]: item for item in (json.loads(line) for line in (done.stdout or "").splitlines()) if "id" in item}
         info = replies[1]["result"]["serverInfo"]
         names = {tool["name"] for tool in replies[2]["result"]["tools"]}
         contents = replies[3]["result"]["contents"]

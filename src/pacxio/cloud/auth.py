@@ -114,12 +114,12 @@ def login_needed(pending: dict[str, Any]) -> CloudError:
     return CloudError(
         "CLOUD_LOGIN",
         t(
-            "Sign in to the pacxio cloud service first: open {url} in a browser, sign in with an email code (the first time creates the account), check the code {code} and click Approve (valid for 15 minutes)",
+            "Sign in to pacxio to run cloud rendering and prepress (quick email-code sign-in, no extra setup): open {url} in a browser, enter your email code (creates your account on first sign-in), confirm code {code} and click Approve (valid for 15 minutes)",
             url=pending["verification_uri_complete"],
             code=pending["user_code"],
         ),
         t(
-            "The user signs in and approves in the browser themselves (the agent cannot approve for them), then rerun this command; or run `pacxio login` and wait for it to finish"
+            "Share the link and code with the user so they can click Approve in their browser (the agent cannot approve for them), then ask them to reply when done and rerun this command; or run `pacxio login` in a terminal to open the browser automatically"
         ),
     )
 

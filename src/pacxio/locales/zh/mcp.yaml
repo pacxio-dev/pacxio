@@ -50,9 +50,13 @@ Antigravity's standalone MCP config is global (~/.gemini/config/mcp_config.json)
 Set ANTIGRAVITY_CONFIG_DIR to use another folder, or check permissions on {root}: 设置 ANTIGRAVITY_CONFIG_DIR 换个目录，或检查 {root} 的目录权限
 antigravity (plugin): antigravity（插件）
 Install {label} first and check that {cli} runs in the terminal: 先装好 {label}，确认终端里能运行 {cli}
+? 'Install {label} first (or open a new terminal so {cli} is on PATH), or write a project-level .mcp.json directly with: pacxio mcp install --client claude-code --scope project --yes'
+: 先装好 {label}（若刚装完请重开一个终端刷新 PATH 确认能运行 {cli}），或直接写入项目级 .mcp.json：pacxio mcp install --client claude-code --scope project --yes
 'Installed: restart {names} (or start a new session) to load the plugin': 装好了：重开 {names}（或新开会话）才会加载插件
 ? 'Installed: fully quit and restart {names} to load the plugin tools (the current chat session cannot see newly registered MCP tools until restarted)'
 : 装好了：请**完全退出并重启 {names}** 才会加载原生插件工具（当前会话不会自动出现新注册的 MCP 工具）
+? 'Optional: run a quick email-code sign-in now (no extra setup) so your first cloud render runs without pausing'
+: 可选：现在就可以用邮箱验证码快速注册登录（无需额外操作），之后首次运行云端渲染时无需中途停下来登录
 Job folder (absolute path): job 目录（绝对路径）
 Job folder (new): job 目录（新建）
 Keyword: 关键词

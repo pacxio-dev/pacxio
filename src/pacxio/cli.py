@@ -3940,12 +3940,26 @@ def export(
     _emit(api.export_job(directory, fmts, proof, out, require_approval), json_out)
 
 
+def _configure_utf8_stdio() -> None:
+    """Force UTF-8 stdout/stderr on Windows GBK/cp1252 consoles so ✓/✗/—/Chinese never crash CLI output."""
+    import sys
+
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError, AttributeError):
+                pass
+
+
 def main() -> None:
     import sys
 
     from pacxio.cloud import telemetry
     from pacxio.cloud.route import main_hook
 
+    _configure_utf8_stdio()
     telemetry.begin_cli()
     main_hook()  # 闭源命令在云端模式下转给合成服务（）
     try:
