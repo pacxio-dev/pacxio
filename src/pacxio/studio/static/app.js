@@ -698,7 +698,6 @@ function frameEl(stage) {
   const h = el("div", "frame-head");
   h.append(el("span", "fh-no", stageNo(stage.no)), el("span", "fh-title", stage.title), stageChip(stage));
   if (stage.notes_open) h.append(chip(tr("{1} note(s)", stage.notes_open), "note"));
-  for (const a of stage.actions || []) h.append(actionButton(a, null));
   if (stage.id === "design") h.append(overlayTools(stage));
   f.append(h);
   const groups = new Map();
@@ -1157,11 +1156,43 @@ async function checkAgent() {
   try { await checkingAgent; } finally { checkingAgent = null; }
 }
 
+function primaryStageAction(st) {
+  if (!st || !Array.isArray(st.stages)) return null;
+  const pick = (stage) => {
+    const a = (stage && stage.actions || []).find((x) => x.enabled);
+    return a ? { stage, action: a } : null;
+  };
+  if (st.next_stage) {
+    const hit = pick(st.stages.find((s) => s.id === st.next_stage));
+    if (hit) return hit;
+  }
+  const todoHit = pick(st.stages.find((s) => s.todo === "user"));
+  if (todoHit) return todoHit;
+  for (let i = st.stages.length - 1; i >= 0; i--) {
+    const hit = pick(st.stages[i]);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 function renderFlow(st) {
   const pane = $("#pane-flow");
   pane.replaceChildren();
   const now = el("div", `now${st.now_who === "user" ? "" : " agent"}`);
   now.append(el("div", "eyebrow", tr(st.now_who === "user" ? "Your next step" : "Next step")), el("div", "now-text", st.next_action || st.now));
+  const lead = st.now_who === "user" ? primaryStageAction(st) : null;
+  if (lead) {
+    const wrap = el("div", "now-cta");
+    const btn = el("button", "btn primary", `${actionLabel(lead.action)}…`);
+    btn.type = "button";
+    bindActionLabel(btn, lead.action);
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      runAction(lead.action, null);
+    });
+    wrap.append(btn);
+    now.append(wrap);
+  }
   const handoff = el("div", "agent-handoff");
   handoff.id = "agent-handoff";
   handoff.setAttribute("role", "status");
