@@ -6,6 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-0B0B0D.svg)](LICENSE)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-dev.pacxio%2Fpacxio-2337FF)](https://pacxio.dev/install)
 [![Glama MCP](https://glama.ai/mcp/servers/pacxio-dev/pacxio/badges/score.svg)](https://glama.ai/mcp/servers/pacxio-dev/pacxio)
+[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 
 Design real, manufacturable packaging — folding cartons, mailer boxes, pouches and bottle labels — without drawing dielines by hand or redrawing broken AI mockups. Describe your product and size to get an exact dieline, interactive 3D fold preview, layered CMYK print PDF, foil/UV finish plates and a preflighted factory pack.
 
