@@ -7,9 +7,9 @@
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-dev.pacxio%2Fpacxio-2337FF)](https://pacxio.dev/install)
 [![Glama MCP](https://glama.ai/mcp/servers/pacxio-dev/pacxio/badges/score.svg)](https://glama.ai/mcp/servers/pacxio-dev/pacxio)
 
-Open-source Python parametric packaging engine and MCP server for **Claude Code, Codex, Antigravity, WorkBuddy** and any stdio MCP client. Generate editable dielines (DXF R12, CF2, vector PDF, SVG) and interactive 3D fold previews locally for **most FEFCO and ECMA box styles, flexible pouches and bottle/cup labels**, then use the pacxio cloud service (free during early access) for artwork layout, concept-to-vector restoration, specialty-paper white underlays, finish plates, preflight and factory delivery packs.
+Open-source Python parametric packaging engine and MCP server for **Claude Code, Codex, Antigravity, WorkBuddy** and any stdio MCP client. Generate editable dielines (DXF R12, CF2, vector PDF, SVG) and interactive 3D fold previews locally for **most FEFCO and ECMA box styles, flexible pouches and bottle/cup labels**, then use the pacxio cloud service (1 free print-ready package export on signup; additional packages from $9 or Pro from $19/mo) for artwork layout, concept-to-vector restoration, specialty-paper white underlays, finish plates, preflight and factory delivery packs.
 
-[Website](https://pacxio.dev/) · [Online Generator](https://pacxio.dev/generator) · [Structure Library](https://pacxio.dev/structures) · [Guides](https://pacxio.dev/guides) · [Install](https://pacxio.dev/install) · [Docs](https://pacxio.dev/docs) · [Examples](https://pacxio.dev/examples) · [PyPI](https://pypi.org/project/pacxio/)
+[Website](https://pacxio.dev/) · [Online Generator](https://pacxio.dev/generator) · [Structure Library](https://pacxio.dev/structures) · [Guides](https://pacxio.dev/guides) · [Pricing](https://pacxio.dev/pricing) · [Install](https://pacxio.dev/install) · [Docs](https://pacxio.dev/docs) · [Examples](https://pacxio.dev/examples) · [PyPI](https://pypi.org/project/pacxio/)
 
 ---
 
@@ -87,7 +87,7 @@ Show me the dieline and folding 3D before we work on the artwork.
 
 ## Open-source core and cloud service
 
-| On your machine · this repository · MIT | On the pacxio cloud service · free during early access |
+| On your machine · this repository · MIT | On the pacxio cloud service · 1 free package · from $9 |
 |---|---|
 | Parametric dielines for most FEFCO & ECMA box styles, flexible pouches and bottle/cup labels | Artwork composition, typography and one-command concept-to-vector restoration (`pacxio restore run`) |
 | Lossless lines-and-arcs dieline export: DXF R12, CF2, vector PDF and SVG | Cloud neural background removal (`BiRefNet-lite`) and 300 ppi CMYK preparation |
