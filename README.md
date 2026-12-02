@@ -10,9 +10,9 @@
 
 Design real, manufacturable packaging — folding cartons, mailer boxes, pouches and bottle labels — without drawing dielines by hand or redrawing broken AI mockups. Describe your product and size to get an exact dieline, interactive 3D fold preview, layered CMYK print PDF, foil/UV finish plates and a preflighted factory pack.
 
-Dielines (DXF R12, CF2, vector PDF, SVG) for **most FEFCO and ECMA styles, flexible pouches and bottle/cup labels** and 3D previews are free and open source (MIT, runs locally). Cloud layout, concept-to-vector restoration and print-ready export include **1 free package on signup** (additional packages from $9 or Pro from $19/mo). Works inside **Claude Code, Codex, Antigravity, WorkBuddy** and any stdio MCP client (`dev.pacxio/pacxio`), or try the free browser dieline generator.
+Dielines (DXF R12, CF2, vector PDF, SVG) for **most FEFCO and ECMA styles, flexible pouches and bottle/cup labels** and 3D previews are open source (MIT, runs locally). Artwork layout, concept-to-vector restoration and print-ready export run via the pacxio cloud service. Works inside **Claude Code, Codex, Antigravity, WorkBuddy** and any stdio MCP client (`dev.pacxio/pacxio`), or try the browser dieline generator.
 
-[Website](https://pacxio.dev/) · [Online Generator](https://pacxio.dev/generator) · [Structure Library](https://pacxio.dev/structures) · [Guides](https://pacxio.dev/guides) · [Pricing](https://pacxio.dev/pricing) · [Install](https://pacxio.dev/install) · [Docs](https://pacxio.dev/docs) · [Examples](https://pacxio.dev/examples) · [PyPI](https://pypi.org/project/pacxio/)
+[Website](https://pacxio.dev/) · [Online Generator](https://pacxio.dev/generator) · [Structure Library](https://pacxio.dev/structures) · [Guides](https://pacxio.dev/guides) · [Install](https://pacxio.dev/install) · [Docs](https://pacxio.dev/docs) · [Examples](https://pacxio.dev/examples) · [PyPI](https://pypi.org/project/pacxio/)
 
 ---
 
@@ -90,7 +90,7 @@ Show me the dieline and folding 3D before we work on the artwork.
 
 ## Open-source core and cloud service
 
-| On your machine · this repository · MIT | On the pacxio cloud service · 1 free package · from $9 |
+| On your machine · this repository · MIT | On the pacxio cloud service |
 |---|---|
 | Parametric dielines for most FEFCO & ECMA box styles, flexible pouches and bottle/cup labels | Artwork composition, typography and one-command concept-to-vector restoration (`pacxio restore run`) |
 | Lossless lines-and-arcs dieline export: DXF R12, CF2, vector PDF and SVG | Cloud neural background removal (`BiRefNet-lite`) and 300 ppi CMYK preparation |
