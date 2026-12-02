@@ -1,13 +1,15 @@
 # pacxio
 
-**Packaging, from a prompt — parametric CAD dielines, 3D folding & print-ready factory files.**
+**AI packaging design to print-ready factory files — boxes, pouches and bottle labels from a prompt.**
 
 [![PyPI version](https://img.shields.io/pypi/v/pacxio?color=2337FF)](https://pypi.org/project/pacxio/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0B0B0D.svg)](LICENSE)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-dev.pacxio%2Fpacxio-2337FF)](https://pacxio.dev/install)
 [![Glama MCP](https://glama.ai/mcp/servers/pacxio-dev/pacxio/badges/score.svg)](https://glama.ai/mcp/servers/pacxio-dev/pacxio)
 
-Open-source Python parametric packaging engine and MCP server for **Claude Code, Codex, Antigravity, WorkBuddy** and any stdio MCP client. Generate editable dielines (DXF R12, CF2, vector PDF, SVG) and interactive 3D fold previews locally for **most FEFCO and ECMA box styles, flexible pouches and bottle/cup labels**, then use the pacxio cloud service (1 free print-ready package export on signup; additional packages from $9 or Pro from $19/mo) for artwork layout, concept-to-vector restoration, specialty-paper white underlays, finish plates, preflight and factory delivery packs.
+Design real, manufacturable packaging — folding cartons, mailer boxes, pouches and bottle labels — without drawing dielines by hand or redrawing broken AI mockups. Describe your product and size to get an exact dieline, interactive 3D fold preview, layered CMYK print PDF, foil/UV finish plates and a preflighted factory pack.
+
+Dielines (DXF R12, CF2, vector PDF, SVG) for **most FEFCO and ECMA styles, flexible pouches and bottle/cup labels** and 3D previews are free and open source (MIT, runs locally). Cloud layout, concept-to-vector restoration and print-ready export include **1 free package on signup** (additional packages from $9 or Pro from $19/mo). Works inside **Claude Code, Codex, Antigravity, WorkBuddy** and any stdio MCP client (`dev.pacxio/pacxio`), or try the free browser dieline generator.
 
 [Website](https://pacxio.dev/) · [Online Generator](https://pacxio.dev/generator) · [Structure Library](https://pacxio.dev/structures) · [Guides](https://pacxio.dev/guides) · [Pricing](https://pacxio.dev/pricing) · [Install](https://pacxio.dev/install) · [Docs](https://pacxio.dev/docs) · [Examples](https://pacxio.dev/examples) · [PyPI](https://pypi.org/project/pacxio/)
 
