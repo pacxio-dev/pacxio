@@ -100,16 +100,56 @@ def _background(a: np.ndarray) -> np.ndarray:
 
 
 def _span(profile: np.ndarray, share: float) -> tuple[int, int] | None:
-    idx = np.where(profile > share)[0]
+    mask = profile > share
+    n = len(mask)
+    if n > 16:
+        # AI 生图（尤其 JPEG）偶发在画布最外侧 1–4 px 留一条细灰边，与画面之间隔着 ≥ 8 px
+        # 的纯白条；直接取首尾会把整条白条包进画面。去掉这种贴边细杂边后再量画面范围。
+        if mask[0]:
+            j = 0
+            while j < 4 and mask[j]:
+                j += 1
+            if not mask[j : j + 8].any():
+                mask = mask.copy()
+                mask[:j] = False
+        if mask[-1]:
+            k = n - 1
+            while k >= n - 4 and mask[k]:
+                k -= 1
+            if not mask[k - 7 : k + 1].any():
+                mask = mask.copy()
+                mask[k + 1 :] = False
+    idx = np.where(mask)[0]
     return (int(idx[0]), int(idx[-1]) + 1) if len(idx) else None
+
+
+def _is_white_side(outer: np.ndarray, inner: np.ndarray) -> bool:
+    outer_flat = outer.reshape(-1, 3)
+    if ((255 - outer_flat).max(axis=1) <= SURROUND_TOL).mean() >= EDGE_BG_SHARE:
+        return True
+    # AI 生图（2K PNG/JPEG）偶发在画布最外侧 1–2 px 留浅灰细边（亮度 ≥ 120），
+    # 仅看外侧 4 px 时会被占去一半而漏认白条；若紧邻内侧（2..16 px）几乎全白（≥ 95%），仍判为白边。
+    if inner.size == 0:
+        return False
+    inner_flat = inner.reshape(-1, 3)
+    if ((255 - inner_flat).max(axis=1) <= SURROUND_TOL).mean() < 0.95:
+        return False
+    return float(np.median(outer_flat)) >= 120.0
 
 
 def _white_sides(a: np.ndarray) -> dict[str, bool]:
     """图的四条边各自是不是白的（一半以上的像素接近纯白）。"""
     b = BORDER_PX
-    sides = {"top": a[:b], "bottom": a[-b:], "left": a[:, :b], "right": a[:, -b:]}
-    return {k: bool(((255 - v.reshape(-1, 3)).max(axis=1) <= SURROUND_TOL).mean() >= EDGE_BG_SHARE)
-            for k, v in sides.items()}  # fmt: skip
+    h, w, _ = a.shape
+    in_h = 16 if h >= 32 else 0
+    in_w = 16 if w >= 32 else 0
+    sides = {
+        "top": (a[:b], a[2:in_h] if in_h else a[:0]),
+        "bottom": (a[-b:], a[-in_h:-2] if in_h else a[:0]),
+        "left": (a[:, :b], a[:, 2:in_w] if in_w else a[:, :0]),
+        "right": (a[:, -b:], a[:, -in_w:-2] if in_w else a[:, :0]),
+    }
+    return {k: _is_white_side(o, i) for k, (o, i) in sides.items()}
 
 
 def locate_art(img: Image.Image) -> tuple[tuple[int, int, int, int], bool]:
@@ -138,9 +178,16 @@ def locate_art(img: Image.Image) -> tuple[tuple[int, int, int, int], bool]:
             # 白边上一部分是画面：画面偏到了一边、被图边切掉了，量出的边界不可信
             raise FlatError(t("The artwork touches the image edge. An uninterrupted white border is needed to measure its bounds."))
     art = np.abs(a - bg).max(axis=2) > BG_TOL
-    for share in (FILL_SHARE, FILL_SHARE_LOW):
+    total_art = int(art.sum())
+    for share in (FILL_SHARE, FILL_SHARE_LOW, 0.01):
         xs, ys = _span(art.mean(axis=0), share), _span(art.mean(axis=1), share)
         if xs and ys and (xs[1] - xs[0]) * (ys[1] - ys[0]) >= MIN_AREA_SHARE * w * h:
+            # 非矩形异形面板（如锥形扇面标 label_cone、圆形/椭圆标）：50% 填充率会把弧顶与尖角削掉；
+            # 若框外遗漏超过 8% 的画面像素，继续放宽到低占比外包盒，避免切掉异形边缘
+            if share == FILL_SHARE and total_art > 0:
+                inside_art = int(art[ys[0] : ys[1], xs[0] : xs[1]].sum())
+                if (total_art - inside_art) / total_art > 0.08:
+                    continue
             return (xs[0], ys[0], xs[1], ys[1]), False
     raise FlatError(t("The artwork could not be measured because the image is nearly all white. Give white artwork a visible outline."))
 
@@ -161,23 +208,43 @@ def _line_score(gray: np.ndarray) -> np.ndarray:
     return score
 
 
-def find_fold(gray: np.ndarray, expected: float) -> tuple[int, int] | None:
+def find_fold(
+    gray: np.ndarray, expected: float, bounds: tuple[int, int] | None = None
+) -> tuple[int, int] | None:
     """在预计位置（列）附近找折线：返回细线占的列 (x_lo, x_hi)（含），找不到返回 None。"""
     w = gray.shape[1]
     score = _line_score(gray)
-    lo = max(0, int(expected - SEARCH_SHARE * w))
-    hi = min(w, int(expected + SEARCH_SHARE * w) + 1)
+    if bounds is not None:
+        lo, hi = max(0, bounds[0]), min(w, bounds[1])
+    else:
+        lo = max(0, int(expected - SEARCH_SHARE * w))
+        hi = min(w, int(expected + SEARCH_SHARE * w) + 1)
     if hi <= lo:
         return None
-    best = lo + int(np.argmax(score[lo:hi]))
-    if score[best] < LINE_SPAN:
+    half_win = max(1.0, (hi - lo) / 2.0)
+    runs: list[tuple[int, int, float]] = []
+    c = lo
+    while c < hi:
+        if score[c] < LINE_SPAN:
+            c += 1
+            continue
+        x0 = c
+        while x0 > 0 and score[x0 - 1] >= LINE_SPAN:
+            x0 -= 1
+        x1 = c
+        while x1 < w - 1 and score[x1 + 1] >= LINE_SPAN:
+            x1 += 1
+        if x1 - x0 + 1 <= MAX_LINE_PX:
+            runs.append((x0, x1, float(score[x0 : x1 + 1].max())))
+        c = max(c + 1, x1 + 1)
+    if not runs:
         return None
-    x0 = x1 = best
-    while x0 > 0 and score[x0 - 1] >= LINE_SPAN:
-        x0 -= 1
-    while x1 < w - 1 and score[x1 + 1] >= LINE_SPAN:
-        x1 += 1
-    return (x0, x1) if x1 - x0 + 1 <= MAX_LINE_PX else None
+    # 多条满高竖线并存时（如装饰双竖线紧挨折线），优先选最贴近预计位置的折线
+    x0, x1, _ = max(
+        runs,
+        key=lambda r: r[2] - 0.20 * abs((r[0] + r[1]) / 2.0 - expected) / half_win,
+    )
+    return (x0, x1)
 
 
 def measure_flat(
@@ -199,12 +266,21 @@ def measure_flat(
     cuts: list[tuple[int, int]] = []  # 每个面的 [左, 右) 列（相对画面）
     folds: list[tuple[int, int] | None] = []
     left, acc = 0, 0.0
-    for w_mm, _ in sizes_mm[:-1]:
+    for idx, (w_mm, _) in enumerate(sizes_mm[:-1]):
         acc += w_mm
-        fold = find_fold(gray, width * acc / total)
+        exp = width * acc / total
+        prev_px = width * w_mm / total
+        next_px = width * sizes_mm[idx + 1][0] / total
+        # 多面长条里有窄侧面（如 50 mm 侧风琴占整条 13.6% < SEARCH_SHARE）时，限制折线搜索窗
+        # 不越过上一条折线、也不侵入相邻折线的范围，避免两折线重复锁到同一条竖线上
+        win_l = min(SEARCH_SHARE * width, 0.48 * prev_px)
+        win_r = min(SEARCH_SHARE * width, 0.48 * next_px)
+        lo = max(left + max(2, round(0.30 * prev_px)), int(exp - win_l))
+        hi = min(width - 2, int(exp + win_r) + 1)
+        fold = find_fold(gray, exp, bounds=(lo, hi))
         folds.append(fold)
         if fold is None:
-            at = round(width * acc / total)
+            at = max(left + 2, min(width - 2, round(exp)))
             cuts.append((left, at))
             left = at
         else:

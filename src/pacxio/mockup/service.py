@@ -111,6 +111,19 @@ def _printed(tex: dict[str, Image.Image]) -> dict[str, Image.Image]:
     return {k: v for k, v in tex.items() if not k.endswith((":reverse", ":in"))}
 
 
+def _pouch_material_rgb(job: Job) -> list[int]:
+    """软袋复合膜在工作台 3D 里的基础材质通道 [roughness, metallic, clearcoat]（0–255）。"""
+    preset = (job.material.preset or "").lower()
+    film = (job.material.film or "").lower()
+    if film == "kraft" or "kraft" in preset:
+        return [200, 0, 15]
+    if film == "metallized" or any(k in preset for k in ("al", "vmpet", "metal")):
+        return [96, 175, 110]
+    if "matte" in preset:
+        return [165, 0, 55]
+    return [76, 0, 175]
+
+
 def _missing_fix(required: list[str], missing: list[str]) -> str:
     """缺信息时可以照做的修法：标签类给出具体的 --tag，清单类用 --content。"""
     parts = []
@@ -468,16 +481,31 @@ def _make_mockup(directory: Path, require: list[str] | None = None) -> Result:
         )
     elif parts[0].dl.style_meta.get("layout") == "pouch":  # 装满（默认）/ 平放两种状态
         from pacxio.mockup.pouch import pouch_scene, window_art
-        from pacxio.mockup.pouch_fill import SCENE_GRID, filled_scene, pouch_fill
+        from pacxio.mockup.pouch_fill import WEBGL_GRID, pouch_fill, pouch_mesh_data
+        from pacxio.mockup.scene3d import write_pouch_scene
         from pacxio.styles.pouch import pouch_rules
 
         art_s, m_s = render_art(parts[0].layout, parts[0].dl)
         art_s = window_art(art_s, m_s, parts[0].dl, job.pouch.contents if job.pouch else None)
         rules = pouch_rules(dielines.job_profile(job))
-        filled = filled_scene(parts[0].dl, art_s, m_s, pouch_fill(job, rules), rules, SCENE_GRID,
-                              bake_shading=False, film=job.material.film)  # fmt: skip
-        files += write_scene(
-            out, {"filled": filled, "laid": pouch_scene(parts[0].dl, art_s, m_s)}, fingerprint
+        mat_rgb = _pouch_material_rgb(job)
+        filled_state, filled_atlas = pouch_mesh_data(
+            parts[0].dl,
+            art_s,
+            m_s,
+            pouch_fill(job, rules),
+            rules,
+            WEBGL_GRID,
+            film=job.material.film,
+            material_rgb=mat_rgb,
+        )
+        files += write_pouch_scene(
+            out,
+            filled_state,
+            filled_atlas,
+            pouch_scene(parts[0].dl, art_s, m_s),
+            fingerprint,
+            material_rgb=mat_rgb,
         )
     elif foldable(parts):
         files += write_fold_scene(out, job, parts, fingerprint)

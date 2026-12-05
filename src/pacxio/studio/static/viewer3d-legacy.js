@@ -262,33 +262,51 @@ function poseAt(poses, s) {
 const xfPoint = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
 const xfDir = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z, m[1] * x + m[5] * y + m[9] * z, m[2] * x + m[6] * y + m[10] * z];
 
-// 一块面的静态网格：正面（贴刀版图）、背面（纸色）、切边（纸色）
-function panelBuffers(gl, part, pn) {
+// 构造一块面的顶点缓冲数据（支持互锁底翼随闭合进度 flexK 平滑弹性微弯并重算曲面法线）
+function panelVertexData(part, pn, flexK = 0) {
   const [sx, ox, sy, oy] = part.uv, t = part.caliper;
   const front = [], back = [], walls = [];
   const tris = pn.triangles;
-  const at = (i) => [pn.vertices[2 * i], pn.vertices[2 * i + 1]];
+  const zf = pn.z_flex && flexK > 0 ? pn.z_flex : null;
+  const at = (i) => [pn.vertices[2 * i], pn.vertices[2 * i + 1], zf ? zf[i] * flexK : 0];
   for (let i = 0; i < tris.length; i += 3) {
-    for (const idx of [tris[i], tris[i + 1], tris[i + 2]]) {
-      const [x, y] = at(idx);
-      front.push(x, y, 0, sx * x + ox, sy * y + oy, 0, 0, 1);
-      back.push(x, y, -t, 0, 0, 0, 0, -1);
+    const p0 = at(tris[i]), p1 = at(tris[i + 1]), p2 = at(tris[i + 2]);
+    let nx = 0, ny = 0, nz = 1;
+    if (zf) {
+      const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+      const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+      nx = uy * vz - uz * vy; ny = uz * vx - ux * vz; nz = ux * vy - uy * vx;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nx /= l; ny /= l; nz /= l;
+      if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    }
+    for (const [x, y, z] of [p0, p1, p2]) {
+      front.push(x, y, z, sx * x + ox, sy * y + oy, nx, ny, nz);
+      back.push(x, y, z - t, 0, 0, -nx, -ny, -nz);
     }
   }
-  for (const r of pn.rings) {
+  const rzf = pn.ring_z_flex && flexK > 0 ? pn.ring_z_flex : null;
+  for (let ri = 0; ri < pn.rings.length; ri++) {
+    const r = pn.rings[ri], rz = rzf ? rzf[ri] : null;
     const n = r.length / 2;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
-      const x0 = r[2 * i], y0 = r[2 * i + 1], x1 = r[2 * j], y1 = r[2 * j + 1];
+      const x0 = r[2 * i], y0 = r[2 * i + 1], z0 = rz ? rz[i] * flexK : 0;
+      const x1 = r[2 * j], y1 = r[2 * j + 1], z1 = rz ? rz[j] * flexK : 0;
       const l = Math.hypot(x1 - x0, y1 - y0) || 1, nx = (y1 - y0) / l, ny = -(x1 - x0) / l; // 外环逆时针：右手边是外面
-      for (const [x, y, z] of [[x0, y0, 0], [x1, y1, 0], [x1, y1, -t], [x0, y0, 0], [x1, y1, -t], [x0, y0, -t]]) walls.push(x, y, z, 0, 0, nx, ny, 0);
+      for (const [x, y, z] of [[x0, y0, z0], [x1, y1, z1], [x1, y1, z1 - t], [x0, y0, z0], [x1, y1, z1 - t], [x0, y0, z0 - t]]) walls.push(x, y, z, 0, 0, nx, ny, 0);
     }
   }
-  const data = new Float32Array([...front, ...back, ...walls]);
+  return { data: new Float32Array([...front, ...back, ...walls]), frontCount: front.length / STRIDE, restCount: (back.length + walls.length) / STRIDE };
+}
+
+// 一块面的静态/动态网格：正面（贴刀版图）、背面（纸色）、切边（纸色）
+function panelBuffers(gl, part, pn) {
+  const built = panelVertexData(part, pn, 0);
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-  return { buf, frontCount: front.length / STRIDE, restCount: (back.length + walls.length) / STRIDE };
+  gl.bufferData(gl.ARRAY_BUFFER, built.data, pn.z_flex ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+  return { buf, frontCount: built.frontCount, restCount: built.restCount, _flexK: 0 };
 }
 
 // 过渡带每次折叠都重算：外面一个缓冲，里面和两头一个缓冲
@@ -326,9 +344,26 @@ export function posePart(fold) {
       })();
       pn.local = local;
       pn.world = multiply(pose, local);
-      for (const r of pn.rings) for (let i = 0; i < r.length; i += 2) {
-        const v = xfPoint(pn.world, r[i], r[i + 1], 0);
-        for (let k = 0; k < 3; k++) { if (!(k === 2 && pn.below_ground)) lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
+      let flexK = 0;
+      if (pn.z_flex) {
+        // 互锁底翼：闭合后半段平滑过渡到真实咬合微弯；无独立折角的糊胶三角跟随父面进度
+        const src = pn.keys.length ? pn : (pn.parent >= 0 ? part.panels[pn.parent] : pn);
+        const lastDeg = src.keys.length ? src.keys[src.keys.length - 1][1] : 0;
+        const prog = lastDeg ? Math.min(1, Math.max(0, angleAt(src.keys, s) / lastDeg)) : 1;
+        flexK = ease((prog - 0.55) / 0.45);
+        if (pn.buf && fold.gl && typeof fold.gl.bufferSubData === "function" && Math.abs(flexK - (pn._flexK ?? 0)) > 1e-4) {
+          const built = panelVertexData(part, pn, flexK);
+          fold.gl.bindBuffer(fold.gl.ARRAY_BUFFER, pn.buf);
+          fold.gl.bufferSubData(fold.gl.ARRAY_BUFFER, 0, built.data);
+          pn._flexK = flexK;
+        }
+      }
+      for (let ri = 0; ri < pn.rings.length; ri++) {
+        const r = pn.rings[ri], rz = pn.ring_z_flex && flexK > 0 ? pn.ring_z_flex[ri] : null;
+        for (let i = 0; i < r.length; i += 2) {
+          const v = xfPoint(pn.world, r[i], r[i + 1], rz ? rz[i / 2] * flexK : 0);
+          for (let k = 0; k < 3; k++) { if (!(k === 2 && pn.below_ground)) lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
+        }
       }
     }
   }
@@ -543,8 +578,10 @@ export function mountViewer(host, { sceneUrl, scene: givenScene, fileUrl = (u) =
       return;
     }
     for (const [name, st] of Object.entries(scene.states)) {
+      const stateMat = st.material ? texture(gl, pixel([...st.material, 255])) : neutralMaterial;
+      const atlasTex = st.atlas ? atlasTexture(gl, await loadImage(fileUrl(st.atlas))) : null;
       const faces = await Promise.all(
-        st.faces.map(async (f) => {
+        (st.faces || []).map(async (f) => {
           const img = await loadImage(fileUrl(f.texture));
           const centre = [0, 1, 2].map((i) => f.corners.reduce((s, c) => s + c[i], 0) / 4);
           const extra = {};
@@ -554,12 +591,24 @@ export function mountViewer(host, { sceneUrl, scene: givenScene, fileUrl = (u) =
             tangent:norm(u), bitangent:norm(v), faceMM:[Math.hypot(...u),Math.hypot(...v)], texel:[1/img.width,1/img.height], region:emptyRegion };
         }),
       );
+      const meshes = (st.meshes || []).map((m) => {
+        const vbo = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.vertices), gl.STATIC_DRAW);
+        const ibo = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.indices), gl.STATIC_DRAW);
+        const tex = m.textured && atlasTex ? atlasTex : texture(gl, pixel([...(m.rgb || [230, 230, 228]), 255]));
+        const mat = m.material ? texture(gl, pixel([...m.material, 255])) : stateMat;
+        return { vbo, ibo, count: m.indices.length, tex, mat, key: m.key };
+      });
       const [x, y] = st.size;
-      const m = 0.18 * Math.max(x, y);
+      const foot = st.foot || [0, 0, x, y];
+      const m = 0.18 * Math.max(foot[2], foot[3]);
       const shadow = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, shadow);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(shadowQuad(0, 0, x, y, m)), gl.STATIC_DRAW);
-      states[name] = { size: st.size, faces, shadow };
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(shadowQuad(foot[0], foot[1], foot[2], foot[3], m)), gl.STATIC_DRAW);
+      states[name] = { size: st.size, foot, faces, meshes, material: stateMat, shadow };
     }
     current = states.closed ? "closed" : Object.keys(states)[0];
     if (destroyed) return;
@@ -660,7 +709,7 @@ export function mountViewer(host, { sceneUrl, scene: givenScene, fileUrl = (u) =
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(shadowQuad(foot[0], foot[1], foot[2], foot[3], m)), gl.DYNAMIC_DRAW);
         drawShadow(foot, fold.shadow);
       }
-      else drawShadow([0, 0, st.size[0], st.size[1]], st.shadow);
+      else drawShadow(st.foot || [0, 0, st.size[0], st.size[1]], st.shadow);
       gl.disable(gl.BLEND);
     }
     gl.enable(gl.DEPTH_TEST);
@@ -669,10 +718,39 @@ export function mountViewer(host, { sceneUrl, scene: givenScene, fileUrl = (u) =
       drawFold(fold, { gl, loc, bind, emptyRegion, neutralMaterial, neutralHeight, sceneInfo });
       return;
     }
+    if (st.meshes?.length) {
+      const stride = STRIDE * 4;
+      gl.enableVertexAttribArray(loc.p);
+      gl.enableVertexAttribArray(loc.uv);
+      gl.enableVertexAttribArray(loc.nrm);
+      gl.uniform1f(loc.relief, 0);
+      gl.uniform1f(loc.cavity, 0);
+      gl.uniform3fv(loc.tangent, [1, 0, 0]);
+      gl.uniform3fv(loc.bitangent, [0, -1, 0]);
+      gl.uniform2fv(loc.texel, [1 / 256, 1 / 256]);
+      gl.uniform2fv(loc.faceMM, [1, 1]);
+      for (const m of st.meshes) {
+        bind(0, "t", m.tex);
+        bind(1, "material", m.mat);
+        bind(2, "heightMap", neutralHeight);
+        bind(3, "region", emptyRegion);
+        gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo);
+        gl.vertexAttribPointer(loc.p, 3, gl.FLOAT, false, stride, 0);
+        gl.vertexAttribPointer(loc.uv, 2, gl.FLOAT, false, stride, 12);
+        gl.vertexAttribPointer(loc.nrm, 3, gl.FLOAT, false, stride, 20);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibo);
+        gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0);
+      }
+      gl.disableVertexAttribArray(loc.nrm);
+      gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
+      gl.vertexAttribPointer(loc.uv, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform1f(loc.relief, 2 * (sceneInfo.relief_height_mm || 0.08));
+      gl.uniform1f(loc.cavity, sceneInfo.relief_cavity || 0);
+    }
     for (const f of st.faces) {
       if (dot(f.normal, sub(eye, f.centre)) <= 0) continue; // 背对相机的面不画（和静态渲染的剔除一样）
       gl.uniform1f(loc.s, shade(f.normal));
-      bind(0,"t",f.tex); bind(1,"material",f.material||neutralMaterial); bind(2,"heightMap",f.height||neutralHeight); bind(3,"region",f.region||emptyRegion);
+      bind(0,"t",f.tex); bind(1,"material",f.material||st.material||neutralMaterial); bind(2,"heightMap",f.height||neutralHeight); bind(3,"region",f.region||emptyRegion);
       gl.vertexAttrib3fv(loc.nrm,f.normal); gl.uniform3fv(loc.tangent,f.tangent); gl.uniform3fv(loc.bitangent,f.bitangent);
       gl.uniform2fv(loc.texel,f.texel); gl.uniform2fv(loc.faceMM,f.faceMM);
       gl.bindBuffer(gl.ARRAY_BUFFER, f.buf);
@@ -749,7 +827,7 @@ export function mountViewer(host, { sceneUrl, scene: givenScene, fileUrl = (u) =
     async selectRegion(id) {
       selectedRegion=id;
       const token=++selectionToken;
-      for(const st of Object.values(states)) for(const f of st.faces) {
+      for(const st of Object.values(states)) for(const f of st.faces || []) {
         if(f.region && f.region!==emptyRegion) gl.deleteTexture(f.region);
         f.region=emptyRegion;
       }
@@ -764,7 +842,7 @@ export function mountViewer(host, { sceneUrl, scene: givenScene, fileUrl = (u) =
         })); redraw(); } catch(err) { if(onError) onError(err); }
         return;
       }
-      try { await Promise.all(Object.values(states).flatMap(st=>st.faces.map(async f=>{
+      try { await Promise.all(Object.values(states).flatMap(st=>(st.faces||[]).map(async f=>{
         const url=f.maps[`region:${id}`]; if(!url) return;
         const img=await loadImage(fileUrl(url));
         if(token===selectionToken && !destroyed) f.region=texture(gl,img);

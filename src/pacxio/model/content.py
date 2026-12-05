@@ -47,8 +47,8 @@ CATEGORIES: dict[str, str] = {
 }
 ITEM_ID = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
 # 文字放置里引用清单条目：{{条目id}}。标签、格式由排版决定，信息内容以清单为准
-# {{条目id}} 或 {{条目id:N}}（只取条目的第 N 行，如标题两行用不同字号）
-PLACEHOLDER = re.compile(r"\{\{([A-Za-z0-9_\-]{1,40})(?::([1-9][0-9]?))?\}\}")
+# {{条目id}}、{{条目id:N}}（第 N 行）或 {{条目id:N:C/K}}（第 N 行按 K 列拆分后的第 C 列，用于多列营养/规格表）
+PLACEHOLDER = re.compile(r"\{\{([A-Za-z0-9_\-]{1,40})(?::([1-9][0-9]?)(?::([1-9])/([2-9]))?)?\}\}")
 MAX_NESTING = 3  # 条目原文里引用别的条目时，最多展开几层
 PENDING_PLACEHOLDER = "[TBD]"  # 措辞还没定、也没有草稿时，版面上先排这个占位
 
@@ -178,8 +178,53 @@ def bad_line_refs(text: str | None, inv: ContentInventory) -> list[tuple[str, in
     return out
 
 
+def split_table_row_columns(line: str, n_cols: int) -> list[str] | None:
+    """将单行表格文案（如「能量 1680千焦 / 20%」「Total Fat 44.0g / 12.3g」）拆分为 n_cols 列。
+    支持制表符 / 竖线显式分列，以及营养表/规格表通用的「项目名 + 数值 + / 占比」结构；无法 cleanly 拆分时返回 None。"""
+    s = line.strip()
+    if not s or n_cols < 2:
+        return None
+    for sep in ("\t", "|"):
+        if sep in s:
+            parts = [p.strip() for p in s.split(sep)]
+            if len(parts) == n_cols and all(parts):
+                return parts
+    if n_cols == 2:
+        m = re.search(r"\s+(?=\d)", s)
+        if m:
+            left, right = s[: m.start()].strip(), s[m.end() :].strip()
+            if left and right:
+                return [left, right]
+        if " / " in s:
+            left, right = s.split(" / ", 1)
+            if left.strip() and right.strip():
+                return [left.strip(), right.strip()]
+        return None
+    if n_cols == 3:
+        if "/" in s:
+            head, tail = s.rsplit("/", 1)
+            head, tail = head.strip(), tail.strip()
+            if head and tail:
+                m = re.search(r"\s+(?=\d)", head)
+                if m:
+                    c1, c2 = head[: m.start()].strip(), head[m.end() :].strip()
+                    if c1 and c2:
+                        return [c1, c2, tail]
+        m_tail = re.search(r"\s+(\S+%|\d+(?:\.\d+)?\s*[a-zA-Z%克毫微千焦大卡]+)$", s)
+        if m_tail:
+            head, tail = s[: m_tail.start()].strip(), m_tail.group(1).strip()
+            m_mid = re.search(r"\s+(?=\d)", head)
+            if m_mid:
+                c1, c2 = head[: m_mid.start()].strip(), head[m_mid.end() :].strip()
+                if c1 and c2 and tail:
+                    return [c1, c2, tail]
+        return None
+    return None
+
+
 def fill_template(text: str, inv: ContentInventory, depth: int = 0) -> str:
-    """把 {{条目id}} 换成清单里的文字（待定条目没有文字时换成占位）；{{条目id:N}} 只取第 N 行。
+    """把 {{条目id}} 换成清单里的文字（待定条目没有文字时换成占位）；
+    {{条目id:N}} 只取第 N 行；{{条目id:N:C/K}} 取第 N 行按 K 列拆分后的第 C 列。
 
     条目的原文里也可以引用别的条目（如施工步骤里的表干时间引用技术参数），逐层展开，最多
     MAX_NESTING 层；未知的 id 原样保留。
@@ -195,7 +240,16 @@ def fill_template(text: str, inv: ContentInventory, depth: int = 0) -> str:
             return full
         lines = full.split("\n")
         n = int(m.group(2))
-        return lines[n - 1] if n <= len(lines) else m.group(0)
+        if n > len(lines):
+            return m.group(0)
+        line = lines[n - 1]
+        if m.group(3) is None or m.group(4) is None:
+            return line
+        col_idx, col_tot = int(m.group(3)), int(m.group(4))
+        cols = split_table_row_columns(line, col_tot)
+        if cols is None or col_idx > len(cols):
+            return m.group(0)
+        return cols[col_idx - 1]
 
     return PLACEHOLDER.sub(sub, text)
 
@@ -215,6 +269,7 @@ __all__ = [
     "PLACEHOLDER",
     "bad_line_refs",
     "shown_as_logo",
+    "split_table_row_columns",
     "fill_template",
     "next_item_id",
     "template_ids",

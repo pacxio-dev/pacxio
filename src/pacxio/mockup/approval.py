@@ -82,11 +82,19 @@ def _asset_sha(path: Path) -> str:
     return "MISSING"
 
 
+def _asset_path(directory: Path, rel: str) -> Path:
+    p = directory / rel
+    if p.is_file() or "\\" not in rel:
+        return p
+    alt = directory / rel.replace("\\", "/")
+    return alt if alt.is_file() else (alt if alt.suffix.lower() == ".svg" and alt.with_suffix(".meta.json").is_file() else p)
+
+
 def design_fingerprint(directory: Path, job: Job) -> str:
     from pacxio.layout.clipshapes import is_builtin_clip
 
     assets = {
-        s: _asset_sha(directory / s)
+        s: _asset_sha(_asset_path(directory, s))
         for s in sorted(
             {p.source for p in job.placements if p.source}
             | {p.clip for p in job.placements if p.clip and not is_builtin_clip(p.clip)}

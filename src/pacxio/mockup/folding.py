@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 from numpy.typing import NDArray
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.base import BaseGeometry
 from shapely.geometry.polygon import orient
 
@@ -539,6 +539,8 @@ class PanelMesh:
     rings: list[list[tuple[float, float]]] = field(
         default_factory=list
     )  # 轮廓（外环逆时针、孔顺时针）
+    z_flex: list[float] = field(default_factory=list)  # 闭合态局部 -Z 弹性微弯（mm；仅互锁底翼非空）
+    ring_z_flex: list[list[float]] = field(default_factory=list)  # 切边外环对应的闭合态微弯（mm）
 
 
 @dataclass(frozen=True)
@@ -599,12 +601,205 @@ def _span_at(
     return (lo, hi) if hi > lo + ALONG_EPS_MM else crease
 
 
+def _smoothstep(x: float) -> float:
+    t = min(1.0, max(0.0, x))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _lock_bottom_kind(dl: Dieline, joints_by_child: dict[str, Joint]) -> str | None:
+    """判断盒型底部是否为自动锁底（autolock）或 1-2-3 扣底（snaplock）。"""
+    if "btm_front" not in joints_by_child or "btm_back" not in joints_by_child:
+        return None
+    if joints_by_child["btm_front"].parent != "front" or joints_by_child["btm_back"].parent != "back":
+        return None
+    style = dl.style
+    btm_meta = str((dl.style_meta.get("bottom") or {}).get("type") or "")
+    carton_btm = str((dl.style_meta.get("carton") or {}).get("bottom") or "")
+    has_glue_ears = any(
+        k in joints_by_child for k in ("glue_front", "glue_back", "btm_glue_front", "btm_glue_back")
+    )
+    if style in ("autolock", "autolock_hanger") or btm_meta == "autolock" or carton_btm == "autolock" or has_glue_ears:
+        return "autolock"
+    if style in ("snaplock", "snaplock_hanger") or btm_meta == "snaplock" or carton_btm == "snaplock":
+        return "snaplock"
+    return None
+
+
+def _lock_bottom_flex_specs(
+    part: FoldedPart,
+    full: dict[str, BaseGeometry],
+    hinge_half: dict[str, float] | None = None,
+) -> dict[str, tuple[list[LineString], Callable[[float, float], float]]]:
+    """为 autolock / snaplock 互锁底翼生成细分切线与闭合态弹性微弯函数 z_fn(x, y)。
+
+    保留各面板原有刚体 `j.layer`（保证 S06 刚体碰撞检查与 JS/Python 面板矩阵完全一致），
+    在 `z_flex` 中平滑补偿 `j.layer` 高度差：压线根部 `d <= half` 保持 `z_flex = 0` 与过渡带无缝衔接，
+    外肩平齐到盒底外平面 `world z = 0`，勾舌/插舌按真实纸厚弹性潜入互锁层。
+    """
+    joints = {j.child: j for j in part.joints}
+    kind = _lock_bottom_kind(part.dl, joints)
+    if kind is None:
+        return {}
+
+    dl = part.dl
+    t = float(dl.caliper_mm)
+    # 盒深 W_box：优先取 side_a / side_b 面板宽度
+    side_widths = [
+        dl.panel(sid).polygon.bbox()[2] - dl.panel(sid).polygon.bbox()[0]
+        for sid in ("side_a", "side_b")
+        if any(p.id == sid for p in dl.panels)
+    ]
+    if not side_widths:
+        return {}
+    w_box = float(sum(side_widths) / len(side_widths))
+    d_mid = 0.5 * w_box
+    edges = {e.id: e for e in dl.edges}
+    specs: dict[str, tuple[list[LineString], Callable[[float, float], float]]] = {}
+
+    def _hinge_frame(pid: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, float] | None:
+        j = joints.get(pid)
+        if j is None or not j.edges:
+            return None
+        seg = edges[j.edges[0]].segments[0]
+        o = np.array(seg.start.as_tuple(), dtype=float)
+        d_vec = np.array(seg.end.as_tuple(), dtype=float) - o
+        length = float(np.linalg.norm(d_vec))
+        if length < 1e-6:
+            return None
+        along = d_vec / length
+        normal = np.array([-along[1], along[0]], dtype=float)
+        if _side_of(full[pid], (float(o[0]), float(o[1])), (float(along[0]), float(along[1]))) < 0:
+            normal = -normal
+        return o, along, normal, length
+
+    if kind == "autolock":
+        for pid in ("btm_front", "btm_back"):
+            hf = _hinge_frame(pid)
+            if hf is None:
+                continue
+            o, along, away, length = hf
+            # 自动识别哪一侧伸过中心线 d_mid（勾舌端），另一侧外肩保持纯平 world z = 0
+            coords = np.array([c for poly in polygons_of(full[pid]) for c in poly.exterior.coords])
+            rel = coords - o[None, :]
+            u_vals = rel @ along
+            d_vals = rel @ away
+            hook_pts = u_vals[d_vals > d_mid + 2.0]
+            if len(hook_pts) == 0:
+                continue
+            u_mid = 0.5 * length
+            hook_sign = 1.0 if float(hook_pts.mean()) >= u_mid else -1.0
+            layer_lift = float(joints[pid].layer) * t
+            h_band = (hinge_half or {}).get(pid, t)
+
+            # 在根部过渡带（有 layer 补偿时）、中心弯曲带与横向交界处布置切线，使弹性微弯平滑无折棱
+            cuts: list[LineString] = []
+            d_cuts: list[float] = []
+            if layer_lift > 1e-6:
+                d_cuts.extend([h_band + 0.8, h_band + 1.8, h_band + 3.0])
+            d_cuts.extend([d_mid - 8.0, d_mid - 5.5, d_mid - 3.0, d_mid - 1.0, d_mid + 0.5, d_mid + 2.5])
+            for d_cut in sorted(set(d_cuts)):
+                if d_cut <= h_band + 0.15:
+                    continue
+                p0 = o + away * d_cut - along * 5.0
+                p1 = o + away * d_cut + along * (length + 5.0)
+                cuts.append(LineString([(float(p0[0]), float(p0[1])), (float(p1[0]), float(p1[1]))]))
+            for u_off in (-2.0, 0.0, 2.0):
+                u_c = u_mid + hook_sign * u_off
+                p0 = o + along * u_c - away * 2.0
+                p1 = o + along * u_c + away * (w_box + 5.0)
+                cuts.append(LineString([(float(p0[0]), float(p0[1])), (float(p1[0]), float(p1[1]))]))
+
+            def _make_auto_fn(
+                o_v: np.ndarray,
+                al_v: np.ndarray,
+                aw_v: np.ndarray,
+                um: float,
+                hs: float,
+                dm: float,
+                cal: float,
+                lift: float,
+                hb: float,
+            ) -> Callable[[float, float], float]:
+                def _fn(x: float, y: float) -> float:
+                    rx, ry = x - float(o_v[0]), y - float(o_v[1])
+                    d = rx * float(aw_v[0]) + ry * float(aw_v[1])
+                    u = rx * float(al_v[0]) + ry * float(al_v[1])
+                    f_d = _smoothstep((d - (dm - 8.0)) / 8.5)
+                    f_u = _smoothstep(((u - um) * hs + 1.5) / 4.0)
+                    base_lift = lift * _smoothstep((d - hb) / 2.5) if lift > 1e-6 else 0.0
+                    return base_lift - 1.15 * cal * f_d * f_u
+
+                return _fn
+
+            specs[pid] = (cuts, _make_auto_fn(o, along, away, u_mid, hook_sign, d_mid, t, layer_lift, h_band))
+
+        # 45° 糊胶三角：紧贴斜压线处保持与父面连贯，向内 3.5 mm 平滑折进 world z = -1.65t 贴合侧翼内侧
+        for g_id in ("glue_front", "glue_back", "btm_glue_front", "btm_glue_back"):
+            hf = _hinge_frame(g_id)
+            if hf is None:
+                continue
+            o, along, away, length = hf
+            parent_id = joints[g_id].parent
+            parent_layer = float(joints[parent_id].layer) if parent_id in joints else 0.0
+            target_delta = -(1.65 - parent_layer) * t
+            cuts = []
+            for d_cut in (1.2, 2.5, 4.0):
+                p0 = o + away * d_cut - along * 5.0
+                p1 = o + away * d_cut + along * (length + 5.0)
+                cuts.append(LineString([(float(p0[0]), float(p0[1])), (float(p1[0]), float(p1[1]))]))
+
+            def _make_glue_fn(
+                o_v: np.ndarray, aw_v: np.ndarray, delta: float
+            ) -> Callable[[float, float], float]:
+                def _fn(x: float, y: float) -> float:
+                    d = (x - float(o_v[0])) * float(aw_v[0]) + (y - float(o_v[1])) * float(aw_v[1])
+                    return delta * _smoothstep(d / 3.5)
+
+                return _fn
+
+            specs[g_id] = (cuts, _make_glue_fn(o, away, target_delta))
+
+    elif kind == "snaplock":
+        hf = _hinge_frame("btm_front")
+        if hf is not None:
+            o, along, away, length = hf
+            layer_lift = float(joints["btm_front"].layer) * t
+            h_band = (hinge_half or {}).get("btm_front", t)
+            cuts = []
+            d_cuts = []
+            if layer_lift > 1e-6:
+                d_cuts.extend([h_band + 0.8, h_band + 1.8, h_band + 3.0])
+            d_cuts.extend([d_mid - 7.5, d_mid - 4.5, d_mid - 1.5, d_mid + 0.5, d_mid + 3.0])
+            for d_cut in sorted(set(d_cuts)):
+                if d_cut <= h_band + 0.15:
+                    continue
+                p0 = o + away * d_cut - along * 5.0
+                p1 = o + away * d_cut + along * (length + 5.0)
+                cuts.append(LineString([(float(p0[0]), float(p0[1])), (float(p1[0]), float(p1[1]))]))
+
+            def _make_snap_fn(
+                o_v: np.ndarray, aw_v: np.ndarray, dm: float, cal: float, lift: float, hb: float
+            ) -> Callable[[float, float], float]:
+                def _fn(x: float, y: float) -> float:
+                    d = (x - float(o_v[0])) * float(aw_v[0]) + (y - float(o_v[1])) * float(aw_v[1])
+                    base_lift = lift * _smoothstep((d - hb) / 2.5) if lift > 1e-6 else 0.0
+                    # 外半段平齐到 world z = 0，插舌段平滑潜入 world z = -3.1t（低于 layer=2 侧耳）完成真实咬合
+                    return base_lift - 3.1 * cal * _smoothstep((d - (dm - 7.5)) / 8.0)
+
+                return _fn
+
+            specs["btm_front"] = (cuts, _make_snap_fn(o, away, d_mid, t, layer_lift, h_band))
+
+    return specs
+
+
 def build_meshes(part: FoldedPart, radius: float) -> tuple[list[PanelMesh], list[CreaseStrip]]:
     """每块面让出压线过渡带后的网格，以及过渡带。radius：90° 时压线外侧的圆角半径。"""
     dl = part.dl
     full = {p.id: _panel_shape(dl, p.id) for p in dl.panels}
     trimmed = dict(full)
     strips: list[CreaseStrip] = []
+    hinge_half: dict[str, float] = {}
     edges = {e.id: e for e in dl.edges}
     for j in part.joints:
         if not j.keys or not j.keys[-1][1]:  # 不折的（自动锁底的糊胶三角）：和父面连成一片
@@ -624,6 +819,7 @@ def build_meshes(part: FoldedPart, radius: float) -> tuple[list[PanelMesh], list
                 BAND_MAX_RATIO * _across(full[j.parent], o, normal),
                 BAND_MAX_RATIO * _across(full[j.child], o, away),
             )
+            hinge_half[j.child] = max(hinge_half.get(j.child, 0.0), half)
             crease = (0.0, length)
             strips.append(
                 CreaseStrip(
@@ -640,7 +836,15 @@ def build_meshes(part: FoldedPart, radius: float) -> tuple[list[PanelMesh], list
             )
             trimmed[j.parent] = trimmed[j.parent].difference(_band(o, along, normal, half, length))
             trimmed[j.child] = trimmed[j.child].difference(_band(o, along, away, half, length))
-    return [_mesh(pid, shape) for pid, shape in trimmed.items()], strips
+    flex_specs = _lock_bottom_flex_specs(part, full, hinge_half)
+    meshes: list[PanelMesh] = []
+    for pid, shape in trimmed.items():
+        if pid in flex_specs:
+            cuts, z_fn = flex_specs[pid]
+            meshes.append(_mesh(pid, shape, cut_lines=cuts, z_fn=z_fn))
+        else:
+            meshes.append(_mesh(pid, shape))
+    return meshes, strips
 
 
 def _band(
@@ -653,8 +857,48 @@ def _band(
     return Polygon([tuple(c) for c in corners])
 
 
-def _mesh(panel: str, shape: BaseGeometry) -> PanelMesh:
+def _subdivide_ring(
+    coords: list[tuple[float, float]],
+    cut_lines: list[LineString],
+) -> list[tuple[float, float]]:
+    """沿弯曲切线把外环长边细分成小段，使纸厚切边与弯曲面无缝贴合。"""
+    out: list[tuple[float, float]] = []
+    n = len(coords)
+    for i in range(n):
+        p0 = coords[i]
+        p1 = coords[(i + 1) % n]
+        out.append(p0)
+        seg = LineString([p0, p1])
+        seg_len = seg.length
+        if seg_len < 1e-4:
+            continue
+        t_hits: list[float] = []
+        for cl in cut_lines:
+            inter = seg.intersection(cl)
+            if inter.is_empty:
+                continue
+            pts = list(inter.geoms) if hasattr(inter, "geoms") else [inter]
+            for pt in pts:
+                if isinstance(pt, Point):
+                    dist = seg.project(pt)
+                    if 0.05 < dist < seg_len - 0.05:
+                        t_hits.append(dist / seg_len)
+        for frac in sorted(set(round(v, 5) for v in t_hits)):
+            out.append(
+                (round(p0[0] + (p1[0] - p0[0]) * frac, 4), round(p0[1] + (p1[1] - p0[1]) * frac, 4))
+            )
+    return out
+
+
+def _mesh(
+    panel: str,
+    shape: BaseGeometry,
+    *,
+    cut_lines: list[LineString] | None = None,
+    z_fn: Callable[[float, float], float] | None = None,
+) -> PanelMesh:
     import shapely
+    from shapely.ops import split as shapely_split
 
     mesh = PanelMesh(panel)
     index: dict[tuple[float, float], int] = {}
@@ -670,13 +914,36 @@ def _mesh(panel: str, shape: BaseGeometry) -> PanelMesh:
         if poly.area < MIN_AREA_MM2:
             continue
         poly = orient(poly, 1.0)
-        mesh.rings.append([(round(x, 4), round(y, 4)) for x, y in poly.exterior.coords[:-1]])
-        mesh.rings += [
-            [(round(x, 4), round(y, 4)) for x, y in r.coords[:-1]] for r in poly.interiors
-        ]
-        for tri in polygons_of(shapely.constrained_delaunay_triangles(poly)):
-            c = list(tri.exterior.coords)
-            mesh.triangles.append((vid(c[0]), vid(c[1]), vid(c[2])))
+        ext = [(round(x, 4), round(y, 4)) for x, y in poly.exterior.coords[:-1]]
+        mesh.rings.append(_subdivide_ring(ext, cut_lines) if cut_lines else ext)
+        for r in poly.interiors:
+            rc = [(round(x, 4), round(y, 4)) for x, y in r.coords[:-1]]
+            mesh.rings.append(_subdivide_ring(rc, cut_lines) if cut_lines else rc)
+
+        pieces: list[Polygon] = [poly]
+        if cut_lines:
+            for cl in cut_lines:
+                next_pieces: list[Polygon] = []
+                for pc in pieces:
+                    if pc.intersects(cl):
+                        try:
+                            sp = shapely_split(pc, cl)
+                            sub = [g for g in polygons_of(sp) if g.area >= MIN_AREA_MM2]
+                            next_pieces.extend(sub if sub else [pc])
+                        except Exception:
+                            next_pieces.append(pc)
+                    else:
+                        next_pieces.append(pc)
+                pieces = next_pieces
+
+        for pc in pieces:
+            for tri in polygons_of(shapely.constrained_delaunay_triangles(pc)):
+                c = list(tri.exterior.coords)
+                mesh.triangles.append((vid(c[0]), vid(c[1]), vid(c[2])))
+
+    if z_fn is not None and mesh.vertices:
+        mesh.z_flex = [round(float(z_fn(x, y)), 4) for x, y in mesh.vertices]
+        mesh.ring_z_flex = [[round(float(z_fn(x, y)), 4) for x, y in r] for r in mesh.rings]
     return mesh
 
 

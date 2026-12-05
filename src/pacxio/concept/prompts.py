@@ -56,7 +56,7 @@ from pacxio.mockup.fold import build_box
 from pacxio.model.common import Issue, Result
 from pacxio.model.dieline import Dieline, PanelRole
 from pacxio.model.job import Job
-from pacxio.visual.prompts import POUCH_SHAPES, paper_line, pouch_size
+from pacxio.visual.prompts import POUCH_SHAPES, paper_line, pouch_shape, pouch_size
 
 PROMPT_DIR = "concept-prompts"
 INPUT_DIR = f"{PROMPT_DIR}/inputs"  # SVG 输入图转出来的 PNG
@@ -427,9 +427,7 @@ def _back_prompt(
     if pouch:
         info = dl.style_meta["pouch"]
         depth = float(info.get("depth", info.get("gusset", 0)))
-        shape = POUCH_SHAPES[job.style]
-        if job.style == "pouch_backseal" and info.get("seam") == "corner":
-            shape = "a flexible side-gusset pouch with a corner seam and heat-sealed ends"
+        shape = pouch_shape(job.style, depth, info.get("seam"))
         body += [
             "",
             f"Show the SAME sealed pouch from the rear: {shape}.",
@@ -561,6 +559,16 @@ def _look(
         where = "back face" if face == "back" else "left side"
         return (f"The {en} must look like the {where} of input image {back} (the approved rear view), "
                 "flattened.") + _part_note(part, face)  # fmt: skip
+    if face in ("back_b", "back_a") and back is not None:
+        half = "left half" if face == "back_b" else "right half"
+        fin_edge = "right" if face == "back_b" else "left"
+        return (
+            f"The {en} must look like the {half} of the back face of input image {back} (the approved rear view), "
+            f"flattened. The {fin_edge} edge strip folds into the hidden centre back fin seam: keep text and cards "
+            "clear of that fin edge; if a wide headline spans the full back, draw only its "
+            f"{half} here at the exact same vertical height, and keep any horizontal wrap-around stripe at the exact "
+            f"same vertical height as on the front face of input image {main}."
+        ) + _part_note(part, face)
     if back is not None and full in (back_faces or []):  # 扁平盒：背面视角是从底下看的
         return f"The {en} must look like the bottom face of input image {back} (the approved view from below), flattened."
     # 3D 图里看不到的面（底盖）：以前写"照主视角的设计语言设计"，AI 画满插画（STE 测试 S-03）；
@@ -858,10 +866,18 @@ def _flat_groups(dl: Dieline) -> list[list[str]]:
         return groups + [[f] for f in seen if f not in done]
     pairs = [list(pr) for pr in _pairs(dl)]
     done = {f for pr in pairs for f in pr}
-    singles = [[f.panel] for f in build_box(dl).faces if not f.parts and f.panel not in done]
+    singles: list[list[str]] = []
+    for f in build_box(dl).faces:
+        if f.parts:
+            continue
+        face_panels = [f.panel] if f.patches else [f.panel, *f.also]
+        for pid in face_panels:
+            if pid not in done:
+                singles.append([pid])
+                done.add(pid)
     return (
         pairs + singles
-    )  # 不是盒身一圈的盒型（飞机盒）每个面一张；两半拼的面（锁底、开槽箱顶底）不出
+    )  # 不是盒身一圈的盒型（飞机盒）每个面一张；两半拼的面（锁底、开槽箱顶底）不出；背封袋两片背面各出一张
 
 
 def _render(p: _Prompt, step: str, directory: Path, chosen: str, provisional: bool = True) -> str:
@@ -1219,7 +1235,7 @@ def make_prompts(
         if issue is not None:
             return r.fail(issue, 2)
         r.artifacts += list(refs.values())
-        refs = {f: str(Path(v).relative_to(directory)) for f, v in refs.items()}
+        refs = {f: Path(v).relative_to(directory).as_posix() for f, v in refs.items()}
         for faces in groups:
             sub = "pairs" if len(faces) > 1 else "faces"
             ref = f"plan/{sub}/{'+'.join(faces)}.png"

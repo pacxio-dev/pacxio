@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from PIL import Image
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from pacxio.export.pdfx import document_date
 from pacxio.messages import t
@@ -50,6 +50,13 @@ class AssetMeta(BaseModel):
     size_px: tuple[int, int]
     steps: list[PrepStep] = Field(default_factory=list)
     derived_from: str | None = None  # prepare 的输出指向它的原始素材
+
+    @field_validator("derived_from", mode="before")
+    @classmethod
+    def _posix_derived_from(cls, v: Any) -> Any:
+        if isinstance(v, str) and "\\" in v and not re.match(r"^[A-Za-z]:[/\\]", v) and not v.startswith("\\\\"):
+            return v.replace("\\", "/")
+        return v
 
 
 def now_iso() -> str:

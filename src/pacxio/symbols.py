@@ -341,7 +341,7 @@ def add_symbol_asset(
     meta_path = write_meta(dest, meta)
     r.artifacts = [str(dest), str(meta_path)]
     r.data = {
-        "asset": str(dest.relative_to(directory)),
+        "asset": dest.relative_to(directory).as_posix(),
         "symbol": spec.id,
         "title": spec.title,
         "color": color,

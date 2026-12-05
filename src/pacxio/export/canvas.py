@@ -85,20 +85,31 @@ def _draw_dieline(img: Image.Image, dl: Dieline, m: _Map) -> None:
 
 def _draw_window_holes(img: Image.Image, dl: Dieline, m: _Map) -> None:
     """开窗切掉的那块画成棋盘格（镂空）。印刷文件里窗口照常印过去（是废料，），
-    给人确认的图要看成品：这块印了什么都不显示。"""
+    给人确认的图要看成品：这块印了什么都不显示。4× 超采样抗锯齿，避免圆角窗边出现 1-bit 锯齿。"""
     if not dl.windows:
         return
-    mask = Image.new("L", img.size, 0)
-    draw = ImageDraw.Draw(mask)
-    for w in dl.windows:
-        draw.polygon([m.pt(p.x, p.y) for p in w.cut.to_points(SAGITTA_MM)], fill=255)
-    box = mask.getbbox()
-    if box is None:
+    # 先在 1× 求窗口紧包围盒，再仅在窗口局部做 4× 超采样抗锯齿（内存极小、弧边丝滑）
+    polys_1x = [[m.pt(p.x, p.y) for p in w.cut.to_points(SAGITTA_MM)] for w in dl.windows]
+    xs = [pt[0] for poly in polys_1x for pt in poly]
+    ys = [pt[1] for poly in polys_1x for pt in poly]
+    if not xs or not ys:
         return
-    x0, y0, x1, y1 = box
+    x0 = max(0, int(math.floor(min(xs))) - 2)
+    y0 = max(0, int(math.floor(min(ys))) - 2)
+    x1 = min(img.width, int(math.ceil(max(xs))) + 2)
+    y1 = min(img.height, int(math.ceil(max(ys))) + 2)
+    if x1 <= x0 or y1 <= y0:
+        return
+    ss = 4
+    bw, bh = x1 - x0, y1 - y0
+    hi = Image.new("L", (bw * ss, bh * ss), 0)
+    draw = ImageDraw.Draw(hi)
+    for poly in polys_1x:
+        draw.polygon([((px - x0) * ss, (py - y0) * ss) for px, py in poly], fill=255)
+    mask_box = hi.resize((bw, bh), Image.Resampling.BOX)
     cell = max(2, round(WINDOW_CHECKER_MM * m.s))
-    yy, xx = np.indices((y1 - y0, x1 - x0))
+    yy, xx = np.indices((bh, bw))
     odd = ((xx + x0) // cell + (yy + y0) // cell) % 2 == 1
     light, dark = (np.array(c, dtype=np.uint8) for c in WINDOW_CHECKER_RGB)
     tile = Image.fromarray(np.where(odd[..., None], dark, light).astype(np.uint8), "RGB")
-    img.paste(tile, (x0, y0), mask.crop(box))
+    img.paste(tile, (x0, y0), mask_box)

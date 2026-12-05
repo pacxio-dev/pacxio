@@ -1824,6 +1824,54 @@ def art_remove(
     _emit(api.art_remove(directory, art_id), json_out)
 
 
+@art_app.command("barcode", help=t("Add a vector ISO barcode (EAN-13 or Code 128B) in pure K100."))
+def art_barcode(
+    directory: Annotated[Path, typer.Argument(help=t("Job folder"))],
+    art_id: Annotated[str, typer.Option("--id", help=t("Placement id"))],
+    panel: Annotated[str, typer.Option("--panel", help=t("Target panel id"))],
+    value: Annotated[str, typer.Option("--value", help=t("Barcode value (12/13 digits for EAN-13 or ASCII for Code 128B)"))],
+    box: Annotated[str, typer.Option("--box", help=t("Box in mm: x,y,w,h"))],
+    symbology: Annotated[str, typer.Option("--symbology", help=t("Barcode type: ean13 or code128"))] = "ean13",
+    no_text: Annotated[bool, typer.Option("--no-text", help=t("Hide human-readable digits below bars"))] = False,
+    json_out: JsonOpt = False,
+) -> None:
+    """生成原生 ISO 矢量条码（单黑 K100 + 标准白静区）并写入 job.json。"""
+    from pacxio.model.job import Box, load_job_checked
+    from pacxio_pro.layout.primitives import (
+        BarcodeSpec,
+        build_barcode_placements,
+        upsert_placements,
+    )
+
+    r = Result(command="art barcode", job=str(directory))
+    job, errs = load_job_checked(directory)
+    if errs or job is None:
+        r.errors.extend(errs)
+        r.ok, r.exit_code = False, 1
+        _emit(r, json_out)
+        return
+    try:
+        vals = [float(v.strip()) for v in box.split(",")]
+        if len(vals) != 4:
+            raise ValueError("Expected x,y,w,h")
+        spec = BarcodeSpec(
+            id=art_id,
+            panel=panel,
+            box=Box(x=vals[0], y=vals[1], w=vals[2], h=vals[3]),
+            value=value,
+            symbology="code128" if symbology.lower() == "code128" else "ean13",
+            show_text=not no_text,
+        )
+        pls = build_barcode_placements(spec, directory / "assets")
+    except ValueError as e:
+        _emit(r.fail(Issue(id="ARG", message=str(e), fix="Check --box and --value"), 2), json_out)
+        return
+    upsert_placements(job, pls)
+    job.save(directory)
+    r.data = {"ids": [p.id for p in pls], "symbology": spec.symbology, "value": value}
+    _emit(r, json_out)
+
+
 NOTE_HELP = t(
     "Note for the factory, written into the spec sheet: the foil's real color (e.g. copper-gold hot foil, match the factory sample), gloss etc."
 )
@@ -5294,3 +5342,108 @@ def restore_run(
         ),
         json_out,
     )
+
+
+@restore_app.command(
+    "measure",
+    help=t("Measure millimeter typography, tables, rules, and art slots from lightweight flat reference images into blueprint.json."),
+)
+def restore_measure(
+    directory: Annotated[Path, typer.Argument(help=t("Job folder"))],
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help=t("Output path for measured blueprint JSON (defaults to <job>/blueprint.json)")),
+    ] = None,
+    crops: Annotated[
+        bool,
+        typer.Option("--crops/--no-crops", help=t("Save local reference crop PNGs for each detected art slot")),
+    ] = True,
+    json_out: JsonOpt = False,
+) -> None:
+    """从正视平面尺图自动反算毫米级 blueprint.json（精确字号/坐标、原生表格、分割线与图形槽位参考裁片）。"""
+    from pacxio_pro.restore.measure import measure_blueprint
+
+    _emit(measure_blueprint(directory, out_spec=out, extract_crops=crops), json_out)
+
+
+@restore_app.command(
+    "blueprint",
+    help=t("Apply a structured layout blueprint and emit text-free asset generation tasks."),
+)
+def restore_blueprint(
+    directory: Annotated[Path, typer.Argument(help=t("Job folder"))],
+    spec: Annotated[Path, typer.Option("--spec", help=t("Path to blueprint JSON file"))],
+    keep_existing: Annotated[
+        bool,
+        typer.Option("--keep-existing", help=t("Keep existing unlocked placements instead of replacing")),
+    ] = False,
+    json_out: JsonOpt = False,
+) -> None:
+    """应用结构化语义蓝图：生成底色、原生参数化图元与矢量文字，并返回无字纯净素材任务单。"""
+    import json as _json
+
+    from pacxio_pro.restore.blueprint import apply_blueprint
+
+    if not spec.is_file():
+        _emit(
+            Result(command="restore blueprint", job=str(directory)).fail(
+                Issue(id="FILE", message=f"Blueprint file not found: {spec}", fix="Check --spec path"),
+                2,
+            ),
+            json_out,
+        )
+        return
+    try:
+        data = _json.loads(spec.read_text(encoding="utf-8"))
+    except ValueError as e:
+        _emit(
+            Result(command="restore blueprint", job=str(directory)).fail(
+                Issue(id="ARG", message=f"Invalid blueprint JSON: {e}", fix="Provide valid JSON"),
+                2,
+            ),
+            json_out,
+        )
+        return
+    _emit(apply_blueprint(directory, data, reset_placements=not keep_existing), json_out)
+
+
+@restore_app.command(
+    "ingest",
+    help=t("Ingest a text-free generated asset into a blueprint slot via automatic print-track routing."),
+)
+def restore_ingest(
+    directory: Annotated[Path, typer.Argument(help=t("Job folder"))],
+    slot: Annotated[str, typer.Option("--slot", help=t("Blueprint slot id"))],
+    file: Annotated[Path, typer.Option("--file", help=t("Path to generated image file"))],
+    track: Annotated[
+        str | None,
+        typer.Option("--track", help=t("Optional track override: auto | vector_discrete | vector_gradient | raster_continuous | pattern")),
+    ] = None,
+    trim: Annotated[
+        bool | None,
+        typer.Option("--trim/--no-trim", help=t("Auto-trim excess solid/transparent margins around isolated motifs (default: on)")),
+    ] = None,
+    json_out: JsonOpt = False,
+) -> None:
+    """将无字纯净素材按完备印刷轨自动入库至蓝图槽位。"""
+    from pacxio_pro.restore.blueprint import ingest_slot
+
+    _emit(ingest_slot(directory, slot, file, track_override=track, auto_trim=trim), json_out)
+
+
+@restore_app.command(
+    "polish",
+    help=t("Run cross-panel alignment, dieline render, 300 DPI preflight, and 3D mockup after blueprint ingest."),
+)
+def restore_polish(
+    directory: Annotated[Path, typer.Argument(help=t("Job folder"))],
+    mockup: Annotated[
+        bool,
+        typer.Option("--mockup/--no-mockup", help=t("Also build 3D mockup outputs when preflight passes")),
+    ] = True,
+    json_out: JsonOpt = False,
+) -> None:
+    """蓝图终局精修：跨面校准、出刀版确认图、300 DPI 印前全检与 3D 效果图。"""
+    from pacxio_pro.restore.blueprint import polish_blueprint
+
+    _emit(polish_blueprint(directory, with_mockup=mockup), json_out)

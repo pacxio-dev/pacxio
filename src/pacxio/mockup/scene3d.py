@@ -24,6 +24,7 @@ from pacxio.mockup.fold import BoxModel
 SCENE_FILE = "scene.json"
 SCENE_DIR = "scene"
 SCENE_TEX_MAX = 1024  # 3D 查看用不着打印分辨率，贴图最长边缩到这么多像素
+POUCH_ATLAS_MAX = 4096  # 软袋整张刀版贴图上限（与折叠场景一致，保证小字锐利不糊）
 SCENE_VERSION = 2
 # 2.2：击凸 / 压凹改成均匀斜边、平顶，加凹处压暗（2026-10-24）；3.0：按刀版折叠的场景 v3（2026-11-01）
 RENDERER_VERSION = "3.0"
@@ -31,8 +32,8 @@ RENDERER_VERSION = "3.0"
 State = tuple[BoxModel, dict[str, Image.Image]]
 
 
-def _small(img: Image.Image) -> Image.Image:
-    k = SCENE_TEX_MAX / max(img.size)
+def _small(img: Image.Image, limit: int = SCENE_TEX_MAX) -> Image.Image:
+    k = limit / max(img.size)
     if k >= 1:
         return img
     return img.resize(
@@ -111,4 +112,64 @@ def write_scene(
     return [scene, *files]
 
 
-__all__ = ["SCENE_DIR", "SCENE_FILE", "write_scene"]
+def write_pouch_scene(
+    out: Path,
+    filled_state: dict[str, Any],
+    filled_atlas: Image.Image,
+    laid: State,
+    fingerprint: str,
+    material_rgb: list[int] | None = None,
+) -> list[Path]:
+    """写软袋的光滑网格场景文件（v2）：装满状态共用一张高分刀版贴图 + 平放状态。"""
+    tex_dir = out / SCENE_DIR
+    tex_dir.mkdir(parents=True, exist_ok=True)
+    for old in tex_dir.glob("*.png"):
+        old.unlink()
+    files: list[Path] = []
+    atlas_name = "filled_atlas.png"
+    _small(filled_atlas, POUCH_ATLAS_MAX).save(tex_dir / atlas_name)
+    files.append(tex_dir / atlas_name)
+    filled_out = {**filled_state, "atlas": f"{SCENE_DIR}/{atlas_name}"}
+
+    laid_box, laid_textures = laid
+    laid_faces: list[dict[str, Any]] = []
+    for i, face in enumerate(laid_box.faces):
+        tex = laid_textures.get(face.key)
+        if tex is None:
+            continue
+        name = f"laid_{i:02d}.png"
+        _small(tex).save(tex_dir / name)
+        files.append(tex_dir / name)
+        laid_faces.append(
+            {
+                "key": face.key,
+                "label": face.label,
+                "normal": [round(v, 6) for v in face.normal],
+                "corners": [[round(v, 3) for v in c] for c in face.corners],
+                "texture": f"{SCENE_DIR}/{name}",
+            }
+        )
+    laid_out: dict[str, Any] = {
+        "size": [round(laid_box.x, 3), round(laid_box.y, 3), round(laid_box.z, 3)],
+        "faces": laid_faces,
+    }
+    if material_rgb is not None:
+        laid_out["material"] = list(material_rgb)
+
+    from pacxio.mockup.materials import presets
+
+    cfg = presets()
+    data = {
+        "version": SCENE_VERSION,
+        "renderer_version": RENDERER_VERSION,
+        "material_version": cfg["version"],
+        "fingerprint": fingerprint,
+        "states": {"filled": filled_out, "laid": laid_out},
+        "regions": [],
+    }
+    scene = out / SCENE_FILE
+    scene.write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
+    return [scene, *files]
+
+
+__all__ = ["POUCH_ATLAS_MAX", "SCENE_DIR", "SCENE_FILE", "write_pouch_scene", "write_scene"]

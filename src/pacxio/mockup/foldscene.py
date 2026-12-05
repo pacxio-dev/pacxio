@@ -146,21 +146,23 @@ def _part_data(part: FoldedPart, radius: float) -> dict[str, Any]:
     for pid in order:
         mesh = by_id[pid]
         j = joints.get(pid)
-        panels.append(
-            {
-                "id": pid,
-                "parent": index[j.parent] if j else -1,
-                "origin": list(j.origin) if j else None,
-                "axis": list(j.axis) if j else None,
-                "keys": [list(k) for k in j.keys] if j else [],
-                "layer": j.layer if j else 0.0,
-                # 内侧板的插脚穿过底板后比底面长（刀版尺寸如此）：放到地面时不把盒子顶起来
-                "below_ground": part.dl.panel(pid).role.value == "inner_wall",
-                "vertices": _flat(mesh.vertices),
-                "triangles": [i for tri in mesh.triangles for i in tri],
-                "rings": [_flat(r) for r in mesh.rings],
-            }
-        )
+        entry: dict[str, Any] = {
+            "id": pid,
+            "parent": index[j.parent] if j else -1,
+            "origin": list(j.origin) if j else None,
+            "axis": list(j.axis) if j else None,
+            "keys": [list(k) for k in j.keys] if j else [],
+            "layer": j.layer if j else 0.0,
+            # 内侧板的插脚穿过底板后比底面长（刀版尺寸如此）：放到地面时不把盒子顶起来
+            "below_ground": part.dl.panel(pid).role.value == "inner_wall",
+            "vertices": _flat(mesh.vertices),
+            "triangles": [i for tri in mesh.triangles for i in tri],
+            "rings": [_flat(r) for r in mesh.rings],
+        }
+        if mesh.z_flex:
+            entry["z_flex"] = mesh.z_flex
+            entry["ring_z_flex"] = mesh.ring_z_flex
+        panels.append(entry)
     return {
         "caliper": part.dl.caliper_mm,
         "paper": list(paper_rgb(part.dl)),

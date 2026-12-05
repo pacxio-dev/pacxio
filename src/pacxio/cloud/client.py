@@ -331,6 +331,14 @@ class Client:
         """确认图原分辨率的一块局部（PNG）；box 是 0–1 相对位置，原点在左上角。"""
         return self._req("POST", f"/v1/jobs/{job}/crop", body={"path": rel, "box": list(box)})
 
+    def billing_status(self) -> dict[str, Any]:
+        """当前账户的套餐、剩余包装额度与解锁记录（收费启用后供 CLI / 工作台展示）。"""
+        return dict(self._json("GET", "/v1/billing/status", retry=True))
+
+    def redeem_promo(self, code: str) -> dict[str, Any]:
+        """兑换活动码，增加永久包装导出额度。"""
+        return dict(self._json("POST", "/v1/billing/redeem", body={"code": code}))
+
 
 def _backoff(attempt: int, retry_after: float | None) -> None:
     if retry_after is not None:
@@ -358,6 +366,21 @@ def _http_error_status(
             t("Sign in again with `pacxio login`"),
             status_code=code,
         )
+    if code == 402:
+        reason = str(body.get("reason") or "")
+        pricing_url = str(body.get("pricing_url") or "https://pacxio.dev/pricing")
+        account_url = str(body.get("account_url") or "")
+        link = account_url or pricing_url
+        if reason == "zoom_requires_credits":
+            msg = t("Zooming into confirmation previews requires at least 1 package credit or an unlocked package")
+            fix = t("Get a package credit or redeem a code at {url}, then try again", url=link)
+        else:
+            msg = t("No package credits left to export print files for this package")
+            fix = t(
+                "Get a package credit or Pro plan at {url} (or redeem a code in your account), then rerun `pacxio export` without redoing any work",
+                url=pricing_url,
+            )
+        return CloudError("PAYMENT_REQUIRED", msg, fix, status_code=code)
     if code == 404:
         return CloudError(
             "CLOUD_404",

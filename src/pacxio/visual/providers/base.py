@@ -21,6 +21,7 @@ class ProviderError(Exception):
 class GenRequest:
     prompt: str  # 已含强制约束的完整提示词
     size: tuple[int, int] | None = None  # 期望像素尺寸，provider 取最接近的受支持尺寸
+    transparent: bool = False  # 透明背景 PNG（水彩/写实/隔离产品素材）
 
 
 @dataclass

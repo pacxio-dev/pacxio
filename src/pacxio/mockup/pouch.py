@@ -102,7 +102,11 @@ def _crimp(
 
 
 def crimp_art(art: Image.Image, m: _Map, dl: Dieline) -> Image.Image:
-    """整张成品外观图上给封边 / 底褶加压纹（装满效果图用；明暗由曲面本身给）。"""
+    """整张成品外观图上给封边 / 底褶加压纹（装满效果图用；明暗由曲面本身给）。
+
+    八边封平底袋普遍采用平压热封（无锯齿状压纹），保留光滑哑/亮膜面。"""
+    if dl.style_meta.get("pouch", {}).get("kind") == "pouch_flat_bottom":
+        return art.convert("RGBA")
     mask, hmask = _seal_masks(dl, art.size, m.pt)
     arr = np.asarray(art.convert("RGBA"), dtype=np.float32).copy()
     k = _crimp(arr, mask, hmask, (m.s, m.s))
@@ -115,12 +119,15 @@ def _finish(tex: Image.Image, dl: Dieline, rect: tuple[float, float, float, floa
     x0, y0, x1, y1 = rect
     w, h = tex.size
     sx, sy = w / (x1 - x0), h / (y1 - y0)
-    mask, _hmask = _seal_masks(dl, (w, h), lambda x, y: ((x - x0) * sx, (y1 - y) * sy))
     arr = np.asarray(tex, dtype=np.float32).copy()
     yy, xx = np.mgrid[0:h, 0:w]
     u, v = (xx + 0.5) / w, (yy + 0.5) / h
     pillow = 1 + PILLOW * (np.sin(np.pi * u) * np.sin(np.pi * v) - 0.5)
-    k = np.where(mask > 0.5, _crimp(arr, mask, _hmask, (sx, sy)), pillow)
+    if dl.style_meta.get("pouch", {}).get("kind") == "pouch_flat_bottom":
+        k = pillow
+    else:
+        mask, _hmask = _seal_masks(dl, (w, h), lambda x, y: ((x - x0) * sx, (y1 - y) * sy))
+        k = np.where(mask > 0.5, _crimp(arr, mask, _hmask, (sx, sy)), pillow)
     arr[..., :3] = np.clip(arr[..., :3] * k[..., None], 0, 255)
     return Image.fromarray(arr.astype(np.uint8), "RGBA")
 

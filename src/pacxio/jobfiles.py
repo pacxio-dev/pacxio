@@ -12,6 +12,15 @@ from pacxio.visual.meta import not_printable
 ASSETS_DIR = "assets"
 
 
+def resolve_job_path(directory: Path, rel: str) -> Path:
+    """解析相对 job 目录的路径，兼容旧版 Windows 客户端写入的反斜杠。"""
+    p = directory / rel
+    if p.exists() or "\\" not in rel:
+        return p
+    alt = directory / rel.replace("\\", "/")
+    return alt if alt.exists() else p
+
+
 def import_asset(directory: Path, source: Path, base: Path | None = None) -> str | None:
     """素材放进 job 的 assets/。返回相对 job 目录的路径；文件不存在返回 None。
 
@@ -19,6 +28,8 @@ def import_asset(directory: Path, source: Path, base: Path | None = None) -> str
     """
     candidates = [source] if source.is_absolute() else [directory / source]
     if not source.is_absolute():
+        if "\\" in str(source):
+            candidates.append(directory / str(source).replace("\\", "/"))
         if base is not None:
             candidates.append(base / source)
         candidates.append(Path.cwd() / source)
@@ -26,7 +37,7 @@ def import_asset(directory: Path, source: Path, base: Path | None = None) -> str
     if src is None:
         return None
     try:
-        return str(src.resolve().relative_to(directory.resolve()))
+        return src.resolve().relative_to(directory.resolve()).as_posix()
     except ValueError:
         pass
     assets = directory / ASSETS_DIR
@@ -37,13 +48,15 @@ def import_asset(directory: Path, source: Path, base: Path | None = None) -> str
         dest = assets / f"{src.stem}_{tag}{src.suffix}"
     if not dest.exists():
         shutil.copyfile(src, dest)
-    return str(dest.relative_to(directory))
+    return dest.relative_to(directory).as_posix()
 
 
 def is_concept(directory: Path, source: Path, base: Path | None = None) -> bool:
     """来源是否不能进印刷文件：job 里的概念图、和它像素相同的图、从平面图裁出来的位图（相对 job 目录、
     base、当前目录或绝对路径都算）。"""
     candidates = [source] if source.is_absolute() else [directory / source, Path.cwd() / source]
+    if not source.is_absolute() and "\\" in str(source):
+        candidates.append(directory / str(source).replace("\\", "/"))
     if base is not None and not source.is_absolute():
         candidates.append(base / source)
     return any(
@@ -51,4 +64,4 @@ def is_concept(directory: Path, source: Path, base: Path | None = None) -> bool:
     )
 
 
-__all__ = ["ASSETS_DIR", "import_asset", "is_concept"]
+__all__ = ["ASSETS_DIR", "import_asset", "is_concept", "resolve_job_path"]

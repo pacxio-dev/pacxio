@@ -175,6 +175,8 @@ class Placement(_Strict):
     # 0 = 不缩进（样式里有缩进时，放置用 0 关掉）。规则见 layout/text.py
     hanging_indent: HangingIndent | None = None
     vertical: bool | None = None  # 竖排（天地盖测试 F-02）；None 是横排，旧 job 不变
+    # 西文竖排旋转方向：None / "ttb" 顺时针 90° 自上而下（默认）；"btt" 逆时针 90° 自下而上（欧美侧脊常见）
+    vertical_dir: Literal["ttb", "btt"] | None = None
     # 倾斜（度，2026-11-11 Tidewell 大数字卖点）：以墨迹中心为基点错切整块文字的轮廓。
     # skew_x 正值上端往右倒（像斜体）；skew_y 正值往右上升、竖笔保持竖直。None 是不斜，旧 job 不变
     skew_x: float | None = Field(default=None, ge=-30, le=30)
@@ -232,6 +234,8 @@ class Placement(_Strict):
             raise ValueError(t("tracking and line_height apply only to kind=text"))
         if self.vertical and self.kind != "text":
             raise ValueError(t("vertical applies only to kind=text"))
+        if self.vertical_dir is not None and not self.vertical:
+            raise ValueError(t("vertical_dir applies only to vertical kind=text"))
         if (self.skew_x or self.skew_y) and (self.kind != "text" or self.vertical):
             raise ValueError(t("skew_x and skew_y apply only to horizontal kind=text"))
         if self.vertical and self.hanging_indent is not None:
@@ -554,7 +558,16 @@ class Job(BaseModel):
             item = self.content.get(p.content)
             if item is not None:
                 shown = item.display_text()
-                return fill_template(shown, self.content) if shown is not None else None
+                if shown is None:
+                    return None
+                resolved = fill_template(shown, self.content)
+                if (
+                    p.text is not None
+                    and "\n" in p.text
+                    and " ".join(p.text.split()) == " ".join(resolved.split())
+                ):
+                    return p.text
+                return resolved
         if p.text is not None and template_ids(p.text):
             return fill_template(p.text, self.content)
         return p.text

@@ -25,10 +25,10 @@ import re
 import shutil
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from PIL import Image, ImageOps, UnidentifiedImageError
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from pacxio.concept.palette import PaletteColor, Region, extract_palette
 from pacxio.concept.rectify import (
@@ -114,6 +114,12 @@ class ConceptMeta(BaseModel):
     visual_style: str | None = None  # 可选：视觉风格包 id（审美方向总结）
     category: str | None = None  # 可选：产品品类 id
 
+    @field_validator("file", mode="before")
+    @classmethod
+    def _posix_file(cls, v: Any) -> Any:
+        # Windows 客户端旧版写出的相对路径可能含反斜杠，同步到 Linux 云端时统一规范为 POSIX 路径。
+        return v.replace("\\", "/") if isinstance(v, str) else v
+
 
 class Chosen(BaseModel):
     id: str
@@ -124,6 +130,11 @@ class Chosen(BaseModel):
     note: str | None = None
     region: tuple[float, float, float, float] | None = None
     palette: list[dict[str, object]] = Field(default_factory=list)
+
+    @field_validator("file", mode="before")
+    @classmethod
+    def _posix_file(cls, v: Any) -> Any:
+        return v.replace("\\", "/") if isinstance(v, str) else v
 
 
 class InUsePick(BaseModel):
@@ -419,7 +430,7 @@ def _save(
     img.save(dest, format="PNG")
     m = ConceptMeta(
         id=cid,
-        file=str(dest.relative_to(directory)),
+        file=dest.relative_to(directory).as_posix(),
         created=now_iso(),
         sha256=sha256_of(dest),
         size_px=img.size,
@@ -1006,7 +1017,7 @@ def choose_concept(
         )
     chosen = Chosen(
         id=cid,
-        file=str(path.relative_to(directory)),
+        file=path.relative_to(directory).as_posix(),
         sha256=sha256_of(path),
         chosen_at=now_iso(),
         by=by,

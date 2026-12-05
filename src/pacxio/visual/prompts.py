@@ -217,6 +217,30 @@ def _ratio(dims: tuple[float, float, float]) -> str:
     return f"front width : side depth : height = 1 : {d / w:.2f} : {h / w:.2f}"
 
 
+def pouch_shape(style: str, depth_mm: float = 0.0, seam: str | None = None) -> str:
+    """按软袋类型与风琴深度返回准确 3D 形态描述，避免把带侧风琴背封袋（H > 0）错写成无风琴薯片枕袋。"""
+    if style == "pouch_backseal":
+        if depth_mm > 0.0:
+            if seam == "corner":
+                return (
+                    "a flexible side-gusseted pouch (printed laminated film with a corner seam, "
+                    "distinct folded side gusset panels, and crimped top and bottom seals; "
+                    "NOT a paperboard box)"
+                )
+            return (
+                "a flexible side-gusseted back-seal pouch (printed laminated film with a vertical "
+                "center back seam, crimped top and bottom seals, and distinct folded side gusset "
+                "panels that fill out along the body and tuck inward near the top and bottom seals; "
+                "NOT a paperboard box)"
+            )
+        return (
+            "a flexible pillow pouch (printed laminated film with a vertical center back seam "
+            "and crimped top and bottom seals, like a classic chips bag; front and back faces "
+            "only with rounded puffed sides and NO side gussets; NOT a paperboard box)"
+        )
+    return POUCH_SHAPES[style]
+
+
 def pouch_size(style: str, dims_mm: tuple[float, float, float], face: str) -> str:
     """软袋的 L / W / H 是袋宽 / 袋高 / 底褶或风琴深。"""
     w, h, depth = dims_mm
@@ -241,7 +265,7 @@ def build_concept_prompt(
     pouch = style in POUCH_SHAPES
     if pouch:
         size = pouch_size(style, dims_mm, "front")
-        shape, thing = POUCH_SHAPES[style], "pouch"
+        shape, thing = pouch_shape(style, h), "pouch"
     else:
         size = f"Box size {w:g} mm wide, {d:g} mm deep, {h:g} mm tall; keep these proportions ({_ratio(dims_mm)})."
         shape, thing = STYLE_SHAPES.get(style, "a printed paperboard box"), "box"

@@ -157,7 +157,7 @@ def import_asset(
     )  # fmt: skip
     meta_file = write_meta(dest, meta)
     r.artifacts = [str(dest), str(meta_file)]
-    r.data = {"asset": str(dest.relative_to(directory)), "role": role, "size_px": list(size_px)}
+    r.data = {"asset": dest.relative_to(directory).as_posix(), "role": role, "size_px": list(size_px)}
     return r
 
 
@@ -212,7 +212,7 @@ def generate_asset(
     meta_file = write_meta(dest, meta)
     r.artifacts = [str(dest), str(meta_file)]
     r.data = {
-        "asset": str(dest.relative_to(directory)),
+        "asset": dest.relative_to(directory).as_posix(),
         "role": role,
         "size_px": list(img.size),
         "model": res.model,

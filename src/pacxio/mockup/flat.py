@@ -82,9 +82,11 @@ STYLES_WITH_FLAT = {
     "label_panel",
     "label_wrap",
     "label_cone",
+    # 几何引擎单部件结构（如通过 --fefco / --ecma / structures suggest 创建的扣底盒、飞机盒等）
+    "structure",
 }
-# restore 的评分 / 文字 / 图形命令共用上面的能力表；这里只扩展 flat 对照页入口。
-FLAT_PAGE_STYLES = STYLES_WITH_FLAT | {"structure"}
+# restore 与 flat 对照页共用同一份能力表（保留 FLAT_PAGE_STYLES 兼容既有引用）。
+FLAT_PAGE_STYLES = STYLES_WITH_FLAT
 SET_ORDER = ("front", "side_b", "back", "side_a", "top", "bottom")  # 多部件盒型：合上后的位置
 COMPARE_H = 900  # 概念图与正面 + 右侧对照的高度（像素）
 FACE_NAMES = FACE_ZH

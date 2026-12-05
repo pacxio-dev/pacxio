@@ -53,7 +53,16 @@ class OpenAIProvider:
         base = os.environ.get(BASE_URL_ENV, DEFAULT_BASE_URL).rstrip("/")
         model = os.environ.get(MODEL_ENV, DEFAULT_MODEL)
         w, h = pick_size(request.size)
-        body = json.dumps({"model": model, "prompt": request.prompt, "size": f"{w}x{h}", "n": 1})
+        req_dict: dict[str, object] = {
+            "model": model,
+            "prompt": request.prompt,
+            "size": f"{w}x{h}",
+            "n": 1,
+        }
+        if request.transparent:
+            req_dict["background"] = "transparent"
+            req_dict["output_format"] = "png"
+        body = json.dumps(req_dict)
         req = urllib.request.Request(
             f"{base}/images/generations",
             data=body.encode("utf-8"),

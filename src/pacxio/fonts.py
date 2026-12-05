@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fontTools.ttLib import TTFont, TTLibError
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from pacxio.cloud.config import home as pacxio_home
 from pacxio.fontfiles import (
@@ -97,6 +97,11 @@ class FontMeta(BaseModel):
     upload_consent_by: str | None = None
     allow_full_upload: bool = False
     added: str = ""
+
+    @field_validator("file", mode="before")
+    @classmethod
+    def _posix_file(cls, v: Any) -> Any:
+        return v.replace("\\", "/") if isinstance(v, str) else v
 
 
 class FontUploadConsent(BaseModel):
@@ -293,7 +298,7 @@ def add_font(
         tt.save(str(dest))
     meta = FontMeta(
         name=fname,
-        file=str(dest.relative_to(directory)),
+        file=dest.relative_to(directory).as_posix(),
         original_filename=source.name,
         sha256=sha256_of(dest),
         family=info.family,
@@ -606,7 +611,7 @@ def _entry_to_meta(
 ) -> FontMeta:
     return FontMeta(
         name=fname,
-        file=str(dest.relative_to(directory)),
+        file=dest.relative_to(directory).as_posix(),
         original_filename=Path(entry.path).name,
         sha256=sha,
         origin="system",
