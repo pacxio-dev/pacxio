@@ -279,8 +279,8 @@ def _hang_ids(f: Folded) -> set[str]:
 
 
 def _is_slot(poly: Polygon, t: float, eid: str = "") -> bool:
-    """窄缝（宽 ≤ max(3·t, 8)、长 ≥ 2 倍宽），或锁舌槽（cut_lock_slot_*：厚纸上的槽可能不细长）。"""
-    if "lock_slot" in eid:
+    """窄缝（宽 ≤ max(3·t, 8)、长 ≥ 2 倍宽），或锁舌槽 / 飞机盒插槽（厚楞型上按卷边宽开槽）。"""
+    if "lock_slot" in eid or eid.startswith("cut_slot_"):
         return True
     w, length = _width_length(poly)
     return w <= max(SLOT_MAX_T * t, SLOT_MAX_MM) and length >= 2 * w

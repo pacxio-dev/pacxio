@@ -30,7 +30,7 @@ USES = "运输 电商 展示 内衬 彩盒 提手 开窗 挂孔 开孔 多件 �
 
 
 INSTRUCTIONS = t(
-    "pacxio: packaging design to factory files (dieline, print PDF, finish separations, preflight report). Read the resource pacxio://skill/SKILL.md first (workflow, hard rules). Call job_next before every round of work; let the user view, comment and confirm on the workbench (studio_open). Hard rules: only the user confirms — use user_confirm (with their words) only after the user clearly says so in the conversation; with preflight / export errors there are no factory files; text in print files is set by the engine; concept images are never assets; concept gen / visual gen spend the user's image credits, say so first. Structures: structures_suggest picks from the catalog; state maturity honestly (proof first for non-calibrated ones). When CLOUD_LOGIN comes back, give the user the address and code as they are; the user signs in and clicks Approve in the browser (the agent never clicks for them), then rerun the same command. Other commands go through pacxio_run (call pacxio_help first if unsure of the arguments)."
+    "pacxio: packaging design to factory files (dieline, print PDF, finish separations, preflight report). Read the resource pacxio://skill/SKILL.md first (workflow, hard rules). Call job_next before every round of work; let the user view, comment and confirm on the workbench (studio_open). Hard rules: only the user confirms — use user_confirm (with their words) only after the user clearly says so in the conversation; with preflight / export errors there are no factory files; text in print files is set by the engine; concept images are never assets; concept gen / visual gen spend the user's image credits, say so first. Final design reconstruction uses the layered blueprint pipeline: restore_measure -> restore_blueprint -> generate text-free artwork per returned asset_tasks (using ref_images) -> restore_ingest -> restore_polish (legacy restore_run remains only as fallback). Structures: structures_suggest picks from the catalog; state maturity honestly (proof first for non-calibrated ones). When CLOUD_LOGIN comes back, give the user the address and code as they are; the user signs in and clicks Approve in the browser (the agent never clicks for them), then rerun the same command. Other commands go through pacxio_run (call pacxio_help first if unsure of the arguments)."
 )
 INSTRUCTIONS += " " + t(
     "When job_next waits for the user, open the Workbench and call studio_wait with its revision. Keep the turn active: changed or not_waiting means call job_next again; timeout means re-arm the wait (at most ten minutes per review). Never confirm for the user or claim a closed conversation will be woken up."
@@ -255,9 +255,98 @@ TOOLS: list[dict[str, Any]] = [
         ),  # fmt: skip
     },
     {
+        "name": "restore_measure",
+        "description": t(
+            "Primary layered pipeline step 1: auto-measure confirmed flats into a millimeter-accurate blueprint.json (exact font sizes, tables, divider rules, cross-panel merged art slots, visual reuse_from, and reference crops). In cloud mode, if data.status == 'running', call restore_measure again with data.run_id until complete."
+        ),
+        "inputSchema": _schema(
+            {
+                "job": {"type": "string", "description": t("Job folder (absolute path)")},
+                "out": {"type": "string", "description": t("Optional output blueprint.json path")},
+                "crops": {
+                    "type": "boolean",
+                    "description": t("Extract reference crop PNGs for each art slot (default true)"),
+                },
+                "run_id": {
+                    "type": "string",
+                    "description": t("Continue waiting on an in-progress cloud restore_measure"),
+                },
+                "wait_s": {
+                    "type": "integer",
+                    "description": t("Seconds to wait per cloud poll window (default 90, max 180)"),
+                },
+            },
+            ["job"],
+        ),
+    },
+    {
+        "name": "restore_blueprint",
+        "description": t(
+            "Primary layered pipeline step 2: apply blueprint.json to build background/substrate, native vector tables/rules/cards/barcodes, and exact typography, returning text-free asset_tasks (each with ref_images, recommended_size, track_hint, and prompt guidance)."
+        ),
+        "inputSchema": _schema(
+            {
+                "job": {"type": "string", "description": t("Job folder (absolute path)")},
+                "spec": {"type": "string", "description": t("Path to blueprint.json")},
+                "reset": {
+                    "type": "boolean",
+                    "description": t("Clear unlocked placements before applying blueprint (default true)"),
+                },
+            },
+            ["job", "spec"],
+        ),
+    },
+    {
+        "name": "restore_ingest",
+        "description": t(
+            "Primary layered pipeline step 3: ingest a generated text-free artwork file into a blueprint art slot via the 6+1 atomic print tracks (vector_discrete, vector_gradient, raster_continuous, pattern + orthogonal finish plates), enforcing ASPECT and 3-axis FIDELITY gates."
+        ),
+        "inputSchema": _schema(
+            {
+                "job": {"type": "string", "description": t("Job folder (absolute path)")},
+                "slot": {"type": "string", "description": t("Blueprint slot id")},
+                "file": {"type": "string", "description": t("Path to text-free generated artwork file")},
+                "track": {
+                    "type": "string",
+                    "enum": ["auto", "vector_discrete", "vector_gradient", "raster_continuous", "pattern"],
+                    "description": t("Optional print track override (default auto)"),
+                },
+                "trim": {
+                    "type": "boolean",
+                    "description": t("Auto-trim excess margins around isolated motifs (default slot setting)"),
+                },
+            },
+            ["job", "slot", "file"],
+        ),
+    },
+    {
+        "name": "restore_polish",
+        "description": t(
+            "Primary layered pipeline step 4: run cross-panel alignment, render the dieline proof, run full 300 DPI preflight (including ASPECT and FIDELITY warnings), and generate the 3D mockup. In cloud mode, if data.status == 'running', call restore_polish again with data.run_id until complete."
+        ),
+        "inputSchema": _schema(
+            {
+                "job": {"type": "string", "description": t("Job folder (absolute path)")},
+                "mockup": {
+                    "type": "boolean",
+                    "description": t("Also build 3D mockup outputs when preflight passes (default true)"),
+                },
+                "run_id": {
+                    "type": "string",
+                    "description": t("Continue waiting on an in-progress cloud restore_polish"),
+                },
+                "wait_s": {
+                    "type": "integer",
+                    "description": t("Seconds to wait per cloud poll window (default 90, max 180)"),
+                },
+            },
+            ["job"],
+        ),
+    },
+    {
         "name": "restore_run",
         "description": t(
-            "One-click full restoration pipeline (R3-1): rebuilds or refines the final print layout from confirmed flats, runs automatic iterations, renders the dieline confirmation image, checks preflight, and writes flat --diff. Never spends image credits automatically (lists any photos needing redraw approval in action_required). In cloud mode, waits up to wait_s (default 90s) per call so it never hits client MCP timeouts: if data.status == 'running', do NOT treat it as an error or switch to manual steps — tell the user it is still working and call restore_run again with the same job and data.run_id until complete."
+            "Legacy fallback one-click restoration pipeline: prefer the layered blueprint pipeline (restore_measure -> restore_blueprint -> restore_ingest -> restore_polish) for new jobs. Rebuilds or refines the print layout directly from confirmed flats, runs automatic iterations, renders the dieline confirmation image, checks preflight, and writes flat --diff. Never spends image credits automatically. In cloud mode, if data.status == 'running', call restore_run again with data.run_id until complete."
         ),
         "inputSchema": _schema(
             {
@@ -448,6 +537,53 @@ def call(name: str, a: dict[str, Any]) -> tuple[Any, list[str]]:
 
     if name == "pacxio_run":
         return mcp_cli.run(a["command"], a.get("args")), []
+    if name in ("restore_measure", "restore_blueprint", "restore_ingest", "restore_polish"):
+        sub = name.removeprefix("restore_")
+        bp_argv: list[str] = [a["job"]]
+        if sub == "measure":
+            if a.get("out"):
+                bp_argv += ["--out", str(a["out"])]
+            if a.get("crops") is False:
+                bp_argv.append("--no-crops")
+        elif sub == "blueprint":
+            bp_argv += ["--spec", str(a["spec"])]
+            if a.get("reset") is False:
+                bp_argv.append("--no-reset")
+        elif sub == "ingest":
+            bp_argv += ["--slot", str(a["slot"]), "--file", str(a["file"])]
+            if a.get("track"):
+                bp_argv += ["--track", str(a["track"])]
+            if a.get("trim") is True:
+                bp_argv.append("--trim")
+            elif a.get("trim") is False:
+                bp_argv.append("--no-trim")
+        elif sub == "polish":
+            if a.get("mockup") is False:
+                bp_argv.append("--no-mockup")
+        from pacxio.cloud import config as cloud_config
+        from pacxio.cloud import route as cloud_route
+
+        if cloud_config.use_cloud():
+            raw_wait = a.get("wait_s")
+            wait_s = 90.0 if raw_wait is None else float(min(max(10, int(raw_wait)), 180))
+            run_id = str(a["run_id"]).strip() if a.get("run_id") else None
+            return (
+                cloud_route.forward(
+                    ["restore", sub, *bp_argv],
+                    Path.cwd(),
+                    wait_budget_s=wait_s,
+                    resume_run_id=run_id,
+                ),
+                [],
+            )
+        from pacxio.studio.bridge import clear_task, write_task
+
+        job_dir = Path(a["job"])
+        write_task(job_dir, f"restore {sub}")
+        try:
+            return mcp_cli.run(f"restore {sub}", bp_argv), []
+        finally:
+            clear_task(job_dir)
     if name == "restore_run":
         argv: list[str] = [a["job"]]
         if a.get("max_rounds") is not None:

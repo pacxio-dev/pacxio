@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
@@ -335,9 +336,16 @@ def _find(filename: str) -> Path:
     )
 
 
+@lru_cache(maxsize=32)
+def _load_profile_cached(resolved: str, mtime_ns: int, size: int) -> Profile:
+    del mtime_ns, size
+    return Profile.model_validate(yaml.safe_load(Path(resolved).read_text(encoding="utf-8")))
+
+
 def load_profile(profile_id: str) -> Profile:
     path = _find(f"{profile_id}.yaml")
-    return Profile.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    st = path.stat()
+    return _load_profile_cached(str(path.resolve()), st.st_mtime_ns, st.st_size)
 
 
 def output_language(profile_id: str) -> str:
@@ -351,9 +359,17 @@ def output_language(profile_id: str) -> str:
         return lang()
 
 
-def load_materials() -> dict[str, MaterialPreset]:
-    raw = yaml.safe_load(_find("materials.yaml").read_text(encoding="utf-8"))
+@lru_cache(maxsize=8)
+def _load_materials_cached(resolved: str, mtime_ns: int, size: int) -> dict[str, MaterialPreset]:
+    del mtime_ns, size
+    raw = yaml.safe_load(Path(resolved).read_text(encoding="utf-8"))
     return {k: MaterialPreset.model_validate(v) for k, v in raw.items()}
+
+
+def load_materials() -> dict[str, MaterialPreset]:
+    path = _find("materials.yaml")
+    st = path.stat()
+    return dict(_load_materials_cached(str(path.resolve()), st.st_mtime_ns, st.st_size))
 
 
 def resolve_material(preset: str) -> Material:

@@ -222,3 +222,6 @@ zoom requires a file and a box with four numbers: zoom 要 file 和 4 个数的 
 'glyph subset · deleted after render': 最小字形子集 · 渲染完即删
 'authorized by {by}': 已由 {by} 授权确认
 'pending authorization (`pacxio font authorize <job> {font}`)': '待确认授权（运行 `pacxio font authorize <job> {font}`）'
+'Build the final design from the confirmed flats via the layered blueprint flow: measure blueprint.json, apply native copy/tables/rules, generate text-free artwork per asset_tasks, ingest each slot, and polish': '按分层蓝图主链路从已确认平面图重建正式印刷文件：先测量生成 blueprint.json，再应用原生文字/表格/分割线，按 asset_tasks 生成无字插画并逐槽入库，最后执行终局精修'
+'Blueprint slots: {ingested}/{total} ingested · ASPECT warnings: {aw} · FIDELITY warnings: {fw}': '蓝图槽位：{ingested}/{total} 已入库 · 比例告警：{aw} · 忠实度告警：{fw}'
+'Layered blueprint & fidelity': 分层蓝图与忠实度质检

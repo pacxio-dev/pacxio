@@ -725,6 +725,57 @@ def _manual_edit_summary(report: dict[str, Any], job: Job) -> dict[str, Any] | N
     return {"edited": edited, "total": total, "rate": rate, "pct": round(rate * 100, 1)}
 
 
+def _blueprint_card(directory: Path) -> Card | None:
+    """分层蓝图进度与忠实度门禁摘要卡（读取 flat/blueprint_state.json）。"""
+    state = _read_json(directory / flat_mod.FLAT_DIR / "blueprint_state.json")
+    if not isinstance(state, dict):
+        return None
+    slots = state.get("slots")
+    if not isinstance(slots, dict):
+        return None
+    total = len(slots)
+    ingested = 0
+    aspect_warns = 0
+    fidelity_warns = 0
+    slot_lines: list[str] = []
+    for sid, sm in slots.items():
+        if not isinstance(sm, dict):
+            continue
+        done = bool(sm.get("ingested"))
+        if done:
+            ingested += 1
+        aw = sm.get("aspect_warnings") or []
+        fw = sm.get("fidelity_warnings") or []
+        aspect_warns += len(aw)
+        fidelity_warns += len(fw)
+        track = str(sm.get("chosen_track") or sm.get("track_hint") or "auto")
+        status = "✓" if done else "○"
+        warn_tag = f" ⚠ {len(aw) + len(fw)}" if (aw or fw) else ""
+        slot_lines.append(f"{status} {sid} ({track}){warn_tag}")
+    lines = [
+        t(
+            "Blueprint slots: {ingested}/{total} ingested · ASPECT warnings: {aw} · FIDELITY warnings: {fw}",
+            ingested=ingested,
+            total=total,
+            aw=aspect_warns,
+            fw=fidelity_warns,
+        ),
+        *slot_lines[:10],
+    ]
+    return Card(
+        id="design:blueprint",
+        kind="text",
+        title=t("Layered blueprint & fidelity"),
+        data={
+            "lines": lines,
+            "slots_total": total,
+            "slots_ingested": ingested,
+            "aspect_warnings": aspect_warns,
+            "fidelity_warnings": fidelity_warns,
+        },
+    )
+
+
 def _iterations_card(directory: Path, job: Job, fp: str) -> Card | None:
     """R2-6 / R3-0 / R3-5 自动还原与迭代摘要卡（含一键还原模式、每面耗时、待办清单与实时人工修改率）。"""
     report = _read_json(directory / flat_mod.FLAT_DIR / "iterations.json")
@@ -904,6 +955,9 @@ def _design(
     if diffs and is_current(flat_manifest, fp, job):
         st.cards.append(Card(id="design:diffs", kind="text", title=t("Differences from the flats (written by the agent)"),
                              data={"lines": diffs}))  # fmt: skip
+    bp_card = _blueprint_card(directory)
+    if bp_card is not None:
+        st.cards.append(bp_card)
     iter_card = _iterations_card(directory, job, fp)
     if iter_card is not None:
         st.cards.append(iter_card)

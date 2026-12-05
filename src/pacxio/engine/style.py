@@ -196,9 +196,16 @@ class StructureStyle:
         """各做法自己的参数范围检查；都过了再试生成一次——极端尺寸 / 材料下面和面的轮廓会交叠
         （墙很高时角翼、斜压线交叉，卡纸做瓦楞托盘时插脚和底槽对不上……），这里改成说得清的 S03，
         不让生成时才抛异常（能力边界测试 2026-11-06）。"""
+        _, issues = self.validate_and_generate(params, material, profile)
+        return issues
+
+    def validate_and_generate(
+        self, params: Any, material: Material, profile: Profile | None = None
+    ) -> tuple[Dieline | None, list[Issue]]:
+        """校验并一次性生成刀版（避免 build_parts_for 先 validate 试生成、再 generate 重复生成两次）。"""
         issues = self._validate(params, material, profile)
         if issues:
-            return issues
+            return None, issues
         try:
             dl = self.generate(params, material, profile or load_profile("default"))
         except Exception as e:  # noqa: BLE001 — 任何生成错误都转成说得清的拒绝
@@ -214,8 +221,8 @@ class StructureStyle:
                 if material.type == "folding_carton"
                 else ""
             )
-            return [Issue(id="S03", message=t("This structure cannot be built at these dimensions with this material: {reason}{hint}", reason=why, hint=hint),
-                          fix=t("Change the dimension ratios, choose a different material, or select another structure"))]  # fmt: skip
+            return None, [Issue(id="S03", message=t("This structure cannot be built at these dimensions with this material: {reason}{hint}", reason=why, hint=hint),
+                                fix=t("Change the dimension ratios, choose a different material, or select another structure"))]  # fmt: skip
         if (
             params.body.form == "sheet"
         ):  # 片材两头卷的管 / 折角：尺寸不够时折好会撞在一起（0942 要 W > 2H）
@@ -225,9 +232,9 @@ class StructureStyle:
             hits = function_check.piercing(folded) if folded is not None else []
             if hits:
                 a, b = hits[0].panels
-                return [Issue(id="S03", message=t("At these dimensions, {first} and {second} collide when folded. The rolls or folded corners at the ends lack clearance.", first=a, second=b),
-                              fix=t("Increase the middle span (for example W) or reduce the end roll size (for example H). For 0942 and similar structures, W must be comfortably greater than 2H."))]  # fmt: skip
-        return []
+                return None, [Issue(id="S03", message=t("At these dimensions, {first} and {second} collide when folded. The rolls or folded corners at the ends lack clearance.", first=a, second=b),
+                                    fix=t("Increase the middle span (for example W) or reduce the end roll size (for example H). For 0942 and similar structures, W must be comfortably greater than 2H."))]  # fmt: skip
+        return dl, []
 
     def _validate(
         self, params: Any, material: Material, profile: Profile | None = None

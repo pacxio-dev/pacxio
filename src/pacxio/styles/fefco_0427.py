@@ -135,7 +135,7 @@ class MailDims:
         self.sd = (
             p.slot_depth
             if p.slot_depth is not None
-            else max(SLOT_DEPTH_MIN_MM, t + SLOT_DEPTH_T_EXTRA)
+            else max(SLOT_DEPTH_MIN_MM, t + SLOT_DEPTH_T_EXTRA, self.rg)
         )
         self.sw = self.lug_w  # 插孔和插脚根一样宽（插脚尖窄，插得进）
         self.lfd = (
@@ -150,9 +150,10 @@ class MailDims:
         self.ted = self.tkl - TUCK_SHOULDER_MM - TUCK_CHAMFER_MM  # 插耳深（沿压线）
         self.tel = p.tuck_ear_len if p.tuck_ear_len is not None else TUCK_EAR_LEN_RATIO * self.ted
         self.wall_w = self.bw - 2 * self.ii  # 内侧板宽（沿 y）
-        # 常用坐标
+        # 常用坐标（前板两端比后板多缩：E 楞 1.0 mm 保持校准值，B/C 楞随纸厚等比放大以留出插耳夹层间隙）
+        self.front_extra = max(FRONT_INSET_EXTRA_MM, 0.5 * t + 0.25)
         self.X0, self.X1 = self.eo, self.bl - self.eo  # 后板
-        self.F0, self.F1 = self.eo + FRONT_INSET_EXTRA_MM, self.bl - self.eo - FRONT_INSET_EXTRA_MM
+        self.F0, self.F1 = self.eo + self.front_extra, self.bl - self.eo - self.front_extra
         self.T0, self.T1 = self.tki, self.bl - self.tki  # 插舌
         self.C0, self.C1 = self.rg, self.bl - self.rg  # 盖：卡在两条卷边中间
         self.Lb = self.bw + self.hr  # 盖压线
@@ -302,12 +303,12 @@ class MailerStyle:
 
         rng("roll_gap", d.rg, 2 * t, 5 * t + 2)
         rng("inner_inset", d.ii, 0.5 * t, 3 * t + 2)
-        rng("ear_offset", d.eo, 0.5 * t, d.rg - FRONT_INSET_EXTRA_MM)
+        rng("ear_offset", d.eo, 0.5 * t, d.rg - d.front_extra)
         rng("ear_depth", d.ed, EAR_DEPTH_MIN_MM, 0.5 * d.Wi - EAR_CLEAR_MM)
         rng("ear_gap", d.eg, 0.5 * t, 3 * t + 2)
         rng("lug_w", d.lug_w, max(LUG_W_MIN_MM, d.sd + 1), 0.5 * d.wall_w)
         rng("lug_len", d.lug_len, t + 1, 3 * t + 5)
-        rng("slot_depth", d.sd, t + 1, 4 * t + 2)
+        rng("slot_depth", d.sd, t + 1, max(4 * t + 2, d.rg + 2))
         rng("lid_flap_depth", d.lfd, LID_FLAP_DEPTH_MIN_MM, d.hr)
         rng("lid_flap_taper_deg", p.lid_flap_taper_deg, 0, 45)
         rng("tuck_inset", d.tki, 0.5 * t, d.rg)

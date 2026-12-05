@@ -171,7 +171,9 @@ def style_part_labels(style: object, params: Any = None) -> dict[str, str]:
     return dict(getattr(style, "part_labels", {}))
 
 
-def _style_and_params(job: Job) -> tuple[Any, Any, Profile | None, list[Issue]]:
+def _style_and_params(
+    job: Job, *, skip_validate: bool = False
+) -> tuple[Any, Any, Profile | None, list[Issue]]:
     try:
         style = get_style(job.style)
     except KeyError:
@@ -191,6 +193,8 @@ def _style_and_params(job: Job) -> tuple[Any, Any, Profile | None, list[Issue]]:
             None,
             [Issue(id="ENV", message=str(e), fix=t("Check the --profile name"))],
         )
+    if skip_validate:
+        return style, params, profile, []
     return style, params, profile, style.validate(params, job.material, profile)
 
 
@@ -206,7 +210,7 @@ def _paper_back(dl: Dieline, job: Job) -> None:
 
 def build_parts_for(job: Job) -> tuple[DielineSet | None, list[Issue]]:
     """job → 一套刀版（每个部件一张，各自加上自己的窗口）。有错时返回 (None, issues)。"""
-    style, params, profile, issues = _style_and_params(job)
+    style, params, profile, issues = _style_and_params(job, skip_validate=True)
     if issues:
         return None, issues
     assert profile is not None
@@ -215,13 +219,24 @@ def build_parts_for(job: Job) -> tuple[DielineSet | None, list[Issue]]:
     from pacxio.engine.rounding import apply_finish
 
     if not parts:
-        dl, issues = apply_windows(
-            style.generate(params, job.material, profile), job.windows, profile, job.material
-        )
+        val_gen = getattr(style, "validate_and_generate", None)
+        if callable(val_gen):
+            raw_dl, val_issues = val_gen(params, job.material, profile)
+            if val_issues or raw_dl is None:
+                return None, val_issues
+        else:
+            val_issues = style.validate(params, job.material, profile)
+            if val_issues:
+                return None, val_issues
+            raw_dl = style.generate(params, job.material, profile)
+        dl, issues = apply_windows(raw_dl, job.windows, profile, job.material)
         if dl is not None:  # 刀模圆角：卡纸默认外 2 / 内 1
             apply_finish(dl, job.material.type, job.corner_finish)
             _paper_back(dl, job)
         return (DielineSet(job.style, {None: dl}) if dl is not None else None), issues
+    val_issues = style.validate(params, job.material, profile)
+    if val_issues:
+        return None, val_issues
     issues = part_name_issues(job, parts)
     if issues:
         return None, issues

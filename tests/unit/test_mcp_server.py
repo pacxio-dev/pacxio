@@ -88,8 +88,21 @@ def _call(name: str, args: dict) -> tuple[dict, list[dict]]:
 
 
 def test_tools_have_annotations_and_cover_the_flow() -> None:
+    from pacxio.mcp_server import INSTRUCTIONS
+
     names = {t["name"] for t in TOOLS}
-    assert {"job_next", "studio_open", "pacxio_run", "pacxio_help", "user_confirm"} <= names
+    assert {
+        "job_next",
+        "studio_open",
+        "pacxio_run",
+        "pacxio_help",
+        "user_confirm",
+        "restore_measure",
+        "restore_blueprint",
+        "restore_ingest",
+        "restore_polish",
+    } <= names
+    assert "restore_blueprint" in INSTRUCTIONS and "restore_ingest" in INSTRUCTIONS
     assert not {"dieline_import", "dieline_fold"} & names  # 导入刀版 2026-11-11 先删掉
     for t in TOOLS:
         assert set(t["annotations"]) >= {"readOnlyHint", "destructiveHint"}

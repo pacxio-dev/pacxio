@@ -5,14 +5,36 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
 
-from pacxio import api
 from pacxio.messages import lang as lang_now
 from pacxio.messages import t
 from pacxio.model.common import Issue, Result
+
+if TYPE_CHECKING:
+    from pacxio import api
+else:
+
+    class _LazyApi:
+        """Defer importing pacxio.api until a CLI command actually executes."""
+
+        def _mod(self) -> Any:
+            from pacxio import api as mod
+
+            return mod
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self._mod(), name)
+
+        def __setattr__(self, name: str, value: Any) -> None:
+            setattr(self._mod(), name, value)
+
+        def __delattr__(self, name: str) -> None:
+            delattr(self._mod(), name)
+
+    api = _LazyApi()
 
 app = typer.Typer(help=t("Packaging prepress engine"), no_args_is_help=True, add_completion=False)
 job_app = typer.Typer(help=t("Jobs"), no_args_is_help=True)

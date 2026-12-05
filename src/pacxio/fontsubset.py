@@ -20,8 +20,6 @@ import shutil
 from pathlib import Path
 from typing import Literal
 
-from fontTools import subset as ft_subset
-from fontTools.ttLib import TTFont, TTLibError
 from pydantic import BaseModel
 
 from pacxio.messages import t
@@ -89,6 +87,9 @@ def subset_font_bytes(
 
     返回 `(bytes, ext, is_subset, glyph_count)`；`ext` 为 `.ttf` 或 `.otf`。
     """
+    from fontTools import subset as ft_subset
+    from fontTools.ttLib import TTFont, TTLibError
+
     label = font_name or source_path.stem
     suffix = source_path.suffix.lower()
     is_ttc = suffix == ".ttc"

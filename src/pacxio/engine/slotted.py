@@ -1515,7 +1515,7 @@ def handle_block(p: SlottedAssembledParams, body: Body) -> Block:
                 handle: (x1 - x0, h.hh),
             }
             block.poses |= {left: ("flat", face), right: ("flat", face), handle: ("rise_v", face)}
-            layer = 0.5 if face == "back" else -0.5  # 两片提手板背靠背
+            layer = -0.5  # 两片提手板背靠背，法向本就相反，同向外让 ½t 才刚好背贴背
             block.folds |= {left: action(0), right: action(0), handle: action(0, -90.0, layer)}
         else:
             E = -h.end

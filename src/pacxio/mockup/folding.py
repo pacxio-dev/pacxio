@@ -471,8 +471,8 @@ def _regular_tray_plan(dl: Dieline) -> FoldPlan:
         moves |= {
             "lid": fold(6),
             "lid_tuck": fold(7, layer=1),
-            "lid_dust_a": fold(5, layer=1),
-            "lid_dust_b": fold(5, layer=1),
+            "lid_dust_a": fold(5, layer=2),
+            "lid_dust_b": fold(5, layer=2),
         }
     return FoldPlan("base", moves, 7 if hinged else 5, 4 if hinged else 5, 1, 4)
 
@@ -957,18 +957,6 @@ def mesh_area(mesh: PanelMesh) -> float:
     return total
 
 
-def part_bounds(part: FoldedPart, pose: Mat, s: float) -> tuple[Mat, Mat]:
-    """进度 s 时印刷面轮廓的包围盒（给测试和查看器取景用）。"""
-    mats = panel_matrices(part, s)
-    pts = []
-    for p in part.dl.panels:
-        x0, y0, x1, y1 = p.polygon.bbox()
-        for u, v in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
-            pts.append(apply(pose @ mats[p.id], u, v))
-    arr = np.array(pts)
-    return arr.min(axis=0), arr.max(axis=0)
-
-
 __all__ = [
     "CreaseStrip",
     "FoldPlan",
@@ -987,6 +975,5 @@ __all__ = [
     "fold",
     "mesh_area",
     "panel_matrices",
-    "part_bounds",
     "plan_for",
 ]

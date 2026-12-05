@@ -22,7 +22,6 @@ import hashlib
 import io
 import json
 import re
-import shutil
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -1240,18 +1239,6 @@ def rectify_concept(
 def _palette_row(pc: PaletteColor) -> dict[str, object]:
     c, m, y, k = pc.cmyk_pct
     return {"hex": pc.hex, "share": pc.share, "cmyk": f"{c},{m},{y},{k}"}
-
-
-def copy_chosen_to(directory: Path, dest: Path) -> Path | None:
-    """把选定的概念图复制到 dest（效果图确认页 / 交付包用）。"""
-    chosen = read_chosen(directory)
-    if chosen is None:
-        return None
-    src = directory / chosen.file
-    if not src.is_file():
-        return None
-    shutil.copyfile(src, dest)
-    return dest
 
 
 __all__ = [

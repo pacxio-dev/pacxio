@@ -33,6 +33,9 @@ def parts(style_id: str, material: str, **values: Any) -> dict[str | None, Dieli
         ("autolock", "sbs_350", (100, 60, 180)),
         ("fefco_0201", "flute_b", (300, 200, 200)),
         ("fefco_0427", "flute_e", (240, 170, 70)),  #  实物折样的那一组
+        ("fefco_0427", "flute_b", (300, 200, 60)),  # 粗楞型（B/C）前舌与插槽几何不穿插
+        ("fefco_0427", "flute_c", (300, 200, 60)),
+        ("hinged_lid", "sbs_350", (150, 100, 50)),
         ("tray_lid", "sbs_350", (200, 150, 60)),
         ("drawer", "sbs_350", (150, 100, 40)),
     ],
@@ -42,6 +45,23 @@ def test_physically_folded_styles_close_without_clashes(
 ) -> None:
     for part, dl in parts(style_id, material, L=dims[0], W=dims[1], H=dims[2]).items():
         assert fold_clashes(dl) == [], (style_id, part)
+
+
+@pytest.mark.parametrize("code", ["0222", "0717", "0723", "0724"])
+def test_slotted_back_to_back_handle_flaps_close_without_clashes(code: str) -> None:
+    from pacxio import api
+    from pacxio.dielines import build_parts_for
+    from pacxio.model.job import Job
+
+    st_name, params = api.structure_params(code, None, None, 300, 200, 180)
+    assert isinstance(st_name, str) and isinstance(params, dict)
+    job = Job(
+        job_id="t", style=st_name, params=params, material=resolve_material("flute_b"), profile="default"
+    )
+    dset, errs = build_parts_for(job)
+    assert dset is not None and not errs
+    for dl in dset.parts.values():
+        assert fold_clashes(dl) == [], code
 
 
 def test_dust_flaps_without_crease_offset_collide_with_the_lid() -> None:

@@ -71,6 +71,7 @@ def dieline_to_cf2(dl: Dieline, profile: Profile) -> str:
                     f"{_n(c.x)},{_n(c.y)},1,0,0.0"
                 )
     lines.append("END")
+    lines.append("$EOF")
     return EOL.join(lines) + EOL
 
 

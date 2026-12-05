@@ -66,8 +66,12 @@ def _write_dxf(
     missing = used - set(layers)
     if missing:
         raise KeyError(translate("Profile dxf.layers is missing line types: {types}", types=sorted(missing)))
+    def _ensure_layer(name: str, aci: int) -> None:
+        if name not in doc.layers:
+            doc.layers.add(name, color=aci)
+
     for t in sorted(used):
-        doc.layers.add(layers[t].name, color=layers[t].aci)
+        _ensure_layer(layers[t].name, layers[t].aci)
 
     for e in dl.edges:
         attribs = {"layer": layers[e.type.value].name}
@@ -77,13 +81,13 @@ def _write_dxf(
         if "glue_area" not in layers:
             raise KeyError(translate("Profile dxf.layers is missing glue_area for the auto-lock bottom glue annotation"))
         glue = layers["glue_area"]
-        doc.layers.add(glue.name, color=glue.aci)
+        _ensure_layer(glue.name, glue.aci)
         for area in dl.glue_areas:
             for s in area.segments:
                 _add_segment(msp, s, {"layer": glue.name})
     if dl.keep_clear:  # 封口 / 拉链 / 撕口 / 搭接区标注图层（软袋、标签；不是刀线，C5）
         lay = layers.get("keep_clear") or DxfLayer(name="SEAL", aci=6)
-        doc.layers.add(lay.name, color=lay.aci)
+        _ensure_layer(lay.name, lay.aci)
         for k in dl.keep_clear:
             for s in k.path.segments:
                 _add_segment(msp, s, {"layer": lay.name})
@@ -91,7 +95,7 @@ def _write_dxf(
         if "attachment" not in layers:
             raise KeyError(translate("Profile dxf.layers is missing attachment for attachment-position marks"))
         lay = layers["attachment"]
-        doc.layers.add(lay.name, color=lay.aci)
+        _ensure_layer(lay.name, lay.aci)
         for a in attachments:
             _add_outline(msp, a.world, {"layer": lay.name})
     doc.saveas(path)

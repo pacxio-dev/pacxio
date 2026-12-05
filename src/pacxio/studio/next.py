@@ -46,8 +46,8 @@ def _todo_step(st: Stage, j: str) -> Step:
         return Step(t("Compare the flats with both 3D concept views and list any differences. Record the user's confirmation in chat or the Workbench, then build the final design from the flats"),
                     [f"pacxio concept confirm {j} --by {t('<approver>')}"], ["references/concept.md"])  # fmt: skip
     if key == ("design", "none"):
-        return Step(t('Build the final design from the confirmed flats, including copy, reconstructed artwork, photos, and finishes. Then render the dieline proof'),
-                    [f"pacxio restore run {j}", f"pacxio panels {j}", f"pacxio render {j}"], ["references/design.md"])  # fmt: skip
+        return Step(t('Build the final design from the confirmed flats via the layered blueprint flow: measure blueprint.json, apply native copy/tables/rules, generate text-free artwork per asset_tasks, ingest each slot, and polish'),
+                    [f"pacxio restore measure {j}", f"pacxio restore blueprint {j} --spec {j}/blueprint.json", f"pacxio restore polish {j}"], ["references/design.md"])  # fmt: skip
     if key == ("design", "stale"):
         return Step(
             t("Render the dieline proof again"), [f"pacxio render {j}"], ["references/design.md"]

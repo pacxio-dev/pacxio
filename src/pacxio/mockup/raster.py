@@ -87,6 +87,13 @@ def render_folded(
     color = np.zeros((h, w, 3), dtype=np.float32)
     owner = np.full((h, w), -1, dtype=np.int32)
 
+    tex_rgba = {k: np.asarray(im.convert("RGBA")) for k, im in textures.items()}
+    rmaps = (
+        {k: np.asarray(im.convert("L")) for k, im in rough.items()}
+        if rough is not None and reflect is not None
+        else None
+    )
+
     for index, face in enumerate(box.faces):
         a, b, _, d = (np.array(c, dtype=np.float64) for c in face.corners)
         normal = np.array(face.normal, dtype=np.float64)
@@ -123,28 +130,30 @@ def render_folded(
         closer = inside & (zc < region)
         if not closer.any():
             continue
-        tex = textures[face.key]
-        rgba = np.asarray(tex.convert("RGBA"))
+        rgba = tex_rgba[face.key]
         th, tw = rgba.shape[:2]
-        tx = np.clip((s * tw).astype(np.int64), 0, tw - 1)
-        ty = np.clip((v * th).astype(np.int64), 0, th - 1)
+        ci_y, ci_x = np.nonzero(closer)
+        sc, vc = s[ci_y, ci_x], v[ci_y, ci_x]
+        tx = np.clip((sc * tw).astype(np.int64), 0, tw - 1)
+        ty = np.clip((vc * th).astype(np.int64), 0, th - 1)
         sample = rgba[ty, tx]
-        closer &= sample[..., 3] >= ALPHA_CUT
-        if not closer.any():
+        opaque = sample[:, 3] >= ALPHA_CUT
+        if not opaque.any():
             continue
+        oy, ox = ci_y[opaque], ci_x[opaque]
         k = shade(face.normal)
-        region[closer] = zc[closer]
-        lit = sample[..., :3][closer].astype(np.float32) * k
-        if rough is not None and reflect is not None and face.key in rough:
-            rmap = np.asarray(rough[face.key].convert("L"))
+        region[oy, ox] = zc[oy, ox]
+        lit = sample[opaque, :3].astype(np.float32) * k
+        if rmaps is not None and reflect is not None and face.key in rmaps:
+            rmap = rmaps[face.key]
             rh, rw = rmap.shape
             r = rmap[
-                np.clip((v[closer] * rh).astype(np.int64), 0, rh - 1),
-                np.clip((s[closer] * rw).astype(np.int64), 0, rw - 1),
+                np.clip((vc[opaque] * rh).astype(np.int64), 0, rh - 1),
+                np.clip((sc[opaque] * rw).astype(np.int64), 0, rw - 1),
             ]
-            lit = add_reflection(lit, reflection(hit[closer], normal, pos, r, reflect, box))
-        color[y0:y1, x0:x1][closer] = lit
-        owner[y0:y1, x0:x1][closer] = index
+            lit = add_reflection(lit, reflection(hit[oy, ox], normal, pos, r, reflect, box))
+        color[y0:y1, x0:x1][oy, ox] = lit
+        owner[y0:y1, x0:x1][oy, ox] = index
 
     canvas = _background((w, h))
     pts = [cam.project((p[0], p[1], 0.0)) for f in box.faces for p in f.corners]
