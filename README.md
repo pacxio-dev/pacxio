@@ -8,9 +8,9 @@
 [![Glama MCP](https://glama.ai/mcp/servers/pacxio-dev/pacxio/badges/score.svg)](https://glama.ai/mcp/servers/pacxio-dev/pacxio)
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 
-Design real, manufacturable packaging — folding cartons, mailer boxes, pouches and bottle labels — without drawing dielines by hand or redrawing broken AI mockups. Describe your product and size to get an exact dieline, interactive 3D fold preview, layered CMYK print PDF, foil/UV finish plates and a preflighted factory pack.
+Design real, manufacturable packaging — folding cartons, mailer boxes, pouches and bottle labels — without drawing dielines by hand or redrawing broken AI mockups. Describe your product and dimensions to get a parametric dieline, a layered CMYK print PDF rebuilt from your approved concept, named spot finish plates (foil, spot UV, emboss), and a preflighted factory pack.
 
-Dielines (DXF R12, CF2, vector PDF, SVG) for **most FEFCO and ECMA styles, flexible pouches and bottle/cup labels** and 3D previews are open source (MIT, runs locally). Artwork layout, concept-to-vector restoration and print-ready export run via the pacxio cloud service. Works inside **Claude Code, Codex, Antigravity, WorkBuddy** and any stdio MCP client (`dev.pacxio/pacxio`), or try the browser dieline generator.
+Dielines (DXF R12, CF2, vector PDF, SVG) for **most FEFCO and ECMA styles, flexible pouches and bottle/cup labels**, interactive 3D folding previews, and the local Workbench are open source (MIT, runs locally). The **source-layered blueprint pipeline** (auto-measurement, native vector typography/tables/barcodes, 6+1 atomic print tracks, fidelity gates, and 300 ppi PDF/X-4 export) runs via the pacxio cloud service. Works inside **Claude Code, Codex, Antigravity, WorkBuddy** and any stdio MCP client (`dev.pacxio/pacxio`), or try the browser dieline generator.
 
 [Website](https://pacxio.dev/) · [Online Generator](https://pacxio.dev/generator) · [Structure Library](https://pacxio.dev/structures) · [Guides](https://pacxio.dev/guides) · [Install](https://pacxio.dev/install) · [Docs](https://pacxio.dev/docs) · [Examples](https://pacxio.dev/examples) · [PyPI](https://pypi.org/project/pacxio/)
 
@@ -18,15 +18,29 @@ Dielines (DXF R12, CF2, vector PDF, SVG) for **most FEFCO and ECMA styles, flexi
 
 ## See it in action
 
-A 51-second walkthrough: a brief in your coding agent, design choices, the dieline approval and the local packaging workbench.
+A 51-second walkthrough: a brief in your coding agent, design choices, dieline approval and the local packaging workbench.
 
 https://github.com/user-attachments/assets/a0312f38-b2d6-444b-a0ae-4d56e6c51edf
 
 [Watch on pacxio.dev](https://pacxio.dev/#demo) · [Try the free browser dieline generator (no install) →](https://pacxio.dev/generator)
 
+## Made with pacxio — Concept to print-ready dieline
+
+Every project below starts from an AI concept to agree the visual direction, then rebuilds the final production file on the exact parametric dieline — native outlined typography, vector tables and barcodes, clean bleed, and press-ready CMYK + named spot finish plates.
+
+| Concept | Print-ready dieline |
+|---|---|
+| ![pacxio Dieline Tee concept](https://pacxio.dev/assets/gallery/tee-concept.webp)<br>**pacxio Dieline Tee**<br>`FEFCO 0427 mailer · 280 × 210 × 60 mm · Gradient + silver foil` | ![pacxio Dieline Tee print-ready dieline](https://pacxio.dev/assets/gallery/tee-dieline.webp?v=3) |
+| ![Tidewell Dash Cordless Handheld Vacuum concept](https://pacxio.dev/assets/gallery/tidewell-concept.webp)<br>**Tidewell Dash Cordless Handheld Vacuum**<br>`Crash-lock bottom · 150 × 105 × 420 mm · Gloss film, emboss + spot UV` | ![Tidewell Dash Cordless Handheld Vacuum print-ready dieline](https://pacxio.dev/assets/gallery/tidewell-dieline.webp?v=3) |
+| ![Saltwick Sea Salt Kettle Chips concept](https://pacxio.dev/assets/gallery/saltwick-concept.webp)<br>**Saltwick Sea Salt Kettle Chips**<br>`Stand-up pouch · 160 × 230 × 90 mm · Flexible film` | ![Saltwick Sea Salt Kettle Chips print-ready dieline](https://pacxio.dev/assets/gallery/saltwick-dieline.webp?v=3) |
+| ![Brackenfold Granola concept](https://pacxio.dev/assets/gallery/granola-concept-r27.webp)<br>**Brackenfold Granola**<br>`Auto-lock bottom · 130 × 60 × 200 mm · Die-cut window` | ![Brackenfold Granola print-ready dieline](https://pacxio.dev/assets/gallery/granola-dieline.webp?v=2) |
+| ![Vera Noir 78% Single Origin Dark Cacao concept](https://pacxio.dev/assets/gallery/veranoir-concept.webp)<br>**Vera Noir 78% Single Origin Dark Cacao**<br>`Reverse tuck end · 95 × 45 × 155 mm · Black card, PET window + gold foil` | ![Vera Noir 78% Single Origin Dark Cacao print-ready dieline](https://pacxio.dev/assets/gallery/veranoir-dieline.webp?v=1) |
+
+[Explore more examples, multi-angle proofs and full specs →](https://pacxio.dev/examples)
+
 ## Try locally in 10 seconds (no account required)
 
-Generate a parametric FEFCO 0427 mailer dieline and 3D fold preview right from your terminal with [uv](https://docs.astral.sh/uv/):
+Generate a parametric FEFCO 0427 mailer dieline and preview right from your terminal with [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uvx pacxio structures preview 0427 --L 280 --W 210 --H 60 --out preview/
@@ -37,24 +51,6 @@ Or connect from any stdio MCP client via the Official MCP Registry (`dev.pacxio/
 ```bash
 uvx pacxio mcp serve
 ```
-
-## Made with pacxio
-
-### pacxio Dieline Tee
-
-**FEFCO 0427 mailer · 280 × 210 × 60 mm**
-
-A mailer for pacxio's own T-shirt: a blue-to-coral gradient, a silver-foil mark, and a design carried across the back and base. The concept sets the direction; final artwork is rebuilt as vectors on the dieline and previewed on the folded 3D structure.
-
-| Concept | Folded 3D preview |
-|---|---|
-| ![pacxio Dieline Tee concept](https://pacxio.dev/assets/gallery/tee-concept.webp) | ![pacxio Dieline Tee folded 3D preview](https://pacxio.dev/assets/gallery/tee-front.webp) |
-
-| Open view | Dieline proof |
-|---|---|
-| ![Open FEFCO 0427 mailer showing the inside and closure](https://pacxio.dev/assets/gallery/tee-open.webp) | ![pacxio Dieline Tee artwork on its dieline](https://pacxio.dev/assets/gallery/tee-dieline.webp?v=3) |
-
-[See the full gallery, including concepts, 3D views and dieline proofs →](https://pacxio.dev/examples)
 
 ## Install in your AI agent
 
@@ -83,27 +79,36 @@ Restart your agent after setup, then try a brief:
 
 ```text
 Make a T-shirt mailer, 280 × 210 × 60 mm.
-Show me the dieline and folding 3D before we work on the artwork.
+Show me the dieline before we work on the artwork.
 ```
 
 [Full installation guide →](https://pacxio.dev/install)
+
+## Source-layered blueprint pipeline
+
+Instead of flattening AI mockups onto a box, pacxio separates structure, copy, graphic artwork and finishes into native print layers via four first-class MCP tools (also available on the CLI):
+
+1. **`restore_measure`** (`pacxio restore measure`) — auto-measures confirmed flat proofs into a millimeter-accurate `blueprint.json` with exact font sizes, vector tables, divider rules, cross-panel merged art slots, visual reuse links, and reference crops.
+2. **`restore_blueprint`** (`pacxio restore blueprint`) — builds the substrate/background, native vector tables/rules/cards/barcodes, and outlined engine typography, returning text-free `asset_tasks` (with dual reference images, recommended aspect sizes, and print track hints).
+3. **`restore_ingest`** (`pacxio restore ingest`) — routes each text-free artwork into the right **6+1 atomic print track** (`vector_discrete`, `vector_gradient`, `raster_continuous`, `pattern` + orthogonal named-spot finish plates) while enforcing `ASPECT` distortion and 3-axis `FIDELITY` gates.
+4. **`restore_polish`** (`pacxio restore polish`) — runs cross-panel seam alignment, renders the 2D dieline confirmation proof, executes full 300 ppi preflight, and generates the verification mockup.
 
 ## Open-source core and cloud service
 
 | On your machine · this repository · MIT | On the pacxio cloud service |
 |---|---|
-| Parametric dielines for most FEFCO & ECMA box styles, flexible pouches and bottle/cup labels | Artwork composition, typography and one-command concept-to-vector restoration (`pacxio restore run`) |
-| Lossless lines-and-arcs dieline export: DXF R12, CF2, vector PDF and SVG | Cloud neural background removal (`BiRefNet-lite`) and 300 ppi CMYK preparation |
-| Interactive 3D folding preview (including metallic, holographic, pearl, black & textured stocks) | Layered CMYK print PDF, specialty-paper white ink underlays and named spot finish plates (foil, spot UV, emboss) |
-| Local visual workbench (`127.0.0.1`), workflow Skill and stdio MCP server | 30+ prepress preflight checks, specification sheet and factory delivery pack |
+| Parametric dielines for most FEFCO & ECMA box styles, flexible pouches and bottle/cup labels | Source-layered blueprint pipeline (`restore_measure` → `restore_blueprint` → `restore_ingest` → `restore_polish`) |
+| Lossless lines-and-arcs dieline export: DXF R12, CF2, vector PDF and SVG | Native vector typography, tables, barcodes, PDF/X-4 vector gradients and `BiRefNet-lite` background removal |
+| Interactive 3D folding preview with interlocking lock-bottoms and specialty stock shaders (metallic, holographic, pearl, black, textured) | Layered 300 ppi CMYK print PDF, flat-color specialty-paper proofs, white ink underlays and named spot finish plates (foil, spot UV, emboss) |
+| Local visual Workbench (`127.0.0.1`) with blueprint & fidelity progress cards, workflow Skill and stdio MCP server | 30+ prepress preflight checks, `ASPECT` / `FIDELITY` gates, specification sheet and factory delivery pack |
 
-The client routes cloud commands automatically. Run `pacxio login` to connect your account. Cloud commands send the required job files to the service and return previews, reports and delivery files to your local job folder.
+The client routes cloud commands automatically. Run `pacxio login` to connect your account. Cloud commands send only the required job files to the service and return previews, reports and delivery files to your local job folder.
 
 [How the open-source core and cloud service work →](https://pacxio.dev/docs#open) · [Privacy](https://pacxio.dev/privacy)
 
 ## Command line
 
-Find matching structures from a brief, build a job, and open the local workbench:
+Find matching structures from a brief, initialize a job, and open the local Workbench:
 
 ```bash
 pacxio structures suggest --use ecommerce --no-tape --material corrugated --json
@@ -118,11 +123,11 @@ Every command accepts `--json` and returns `{ok, command, job, artifacts, data, 
 
 ## Production checks
 
-- **Print text is typeset by the engine and outlined.** AI-generated print images must not contain text.
-- **Concepts guide the design.** Final artwork is rebuilt from confirmed flats before it goes on the dieline.
+- **Print text is typeset by the engine and outlined.** AI-generated print assets must be text-free.
+- **Concepts guide the direction; blueprints build the print file.** Final artwork is reconstructed layer by layer on the exact dieline and checked by `ASPECT` and 3-axis `FIDELITY` gates.
 - **You approve the proof.** Dieline approval is a user step; your agent must leave it to you.
 - **Preflight errors block export.** Fix them before generating factory files.
-- **Dielines use lines and arcs.** DXF R12 and CF2 do not contain Bézier curves.
+- **Dielines use lines and arcs.** DXF R12 and CF2 never contain Bézier curves.
 - **Cut and crease lines use named spot colors and overprint.** They are never drawn in Registration.
 - **Check each structure's verification status.** Structural allowances, seal widths and clearances are initial values unless calibrated — always order a physical proof before the first production run.
 
