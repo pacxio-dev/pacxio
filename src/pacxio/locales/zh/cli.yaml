@@ -150,7 +150,7 @@ Clip shape SVG (e.g. rounded top-right): 裁切形状 SVG（如右上圆角）
 : 关掉一条批注。用户的批注由用户在工作台上关；只有用户在对话里明确说"这条可以关"时 agent 才用。
 Closing radius mm (fills gaps that are too narrow); default from the profile: 闭运算半径 mm（填掉太窄的缝）；不给按配置档自动定
 'Cloud compose service: sign in, sign out, status (server-side commands go there automatically in cloud mode)': 云端合成服务：登录、退出、状态（闭源命令在云端模式下自动转过去）
-'Comma-separated: print,finish,pdf,dxf,cf2,spec,report,preview,svg (default: the profile''s deliverables)': 逗号分隔：print,finish,pdf,dxf,cf2,spec,report,preview,svg（默认按配置档 deliverables）
+'Comma-separated: print,ai,finish,pdf,dxf,cf2,spec,report,preview,svg (default: the profile''s deliverables)': 逗号分隔：print,ai,finish,pdf,dxf,cf2,spec,report,preview,svg（默认按配置档 deliverables）
 'Common layouts:': 常见版式：
 ? Compare both ways with a local vector reference; writes a difference report and an overlay. Does not change the structure's verification level.
 : 与本地矢量参考双向比对，生成差异报告和叠图；不改变结构验证等级。

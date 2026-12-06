@@ -226,8 +226,10 @@ def test_tray_lid_whole_pipeline(font_dir: Path) -> None:
     job_id = Job.load(job).job_id
     # ：不分子文件夹，部件名写在文件名里；规格书一份
     assert {p.name for p in pack.iterdir()} == {
-        f"{job_id}_{part}_{suffix}" for part in ("base", "lid") for suffix in ("production.pdf", "dieline.dxf")
-    } | {f"{job_id}_spec.pdf"}  # fmt: skip
+        f"{job_id}_{part}_{suffix}"
+        for part in ("base", "lid")
+        for suffix in ("production.pdf", "production.ai", "dieline.dxf")
+    } | {f"{job_id}_spec.pdf"}
     assert {"dieline_lid.cf2", "proof_1to1.pdf", "preflight_report.json", "job.json"} <= {
         p.name for p in archive.iterdir()
     }

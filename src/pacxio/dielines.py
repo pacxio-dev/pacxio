@@ -35,6 +35,7 @@ FAILED_BANNER_PX = 28
 # 交付包 v2（，）：发给工厂的文件夹只放配置档 deliverables 里的
 # （默认生产文件、规格书、刀模 DXF），文件名 <job_id>[_<部件>]_<后缀>；其余放旁边的 <交付包>_archive/。
 PRODUCTION_PDF = "production.pdf"  # 生产文件：分层的印刷总文件
+PRODUCTION_AI = "production.ai"  # 原生分层 Adobe Illustrator 源文件（AI 8.0 规范）
 SPEC_PDF = "spec.pdf"
 DIELINE_DXF = "dieline.dxf"
 ARCHIVE_SUFFIX = "_archive"
@@ -46,13 +47,14 @@ ARCHIVE_REPORT_PDF = "preflight_report.pdf"
 
 # 交付物名称（对应配置档 deliverables / archive）与别名
 DELIVERABLES = (
-    "production_pdf", "spec_sheet", "dxf", "dieline_pdf", "cf2",
+    "production_pdf", "production_ai", "spec_sheet", "dxf", "dieline_pdf", "cf2",
     "finish_pdfs", "preflight_report", "preview_png", "confirm_png",
 )  # fmt: skip
 ALIASES = {
     "print": "production_pdf",
     "print_pdfx4": "production_pdf",  #  之前的名字
     "production": "production_pdf",
+    "ai": "production_ai",
     "finish": "finish_pdfs",
     "pdf": "dieline_pdf",
     "spec": "spec_sheet",

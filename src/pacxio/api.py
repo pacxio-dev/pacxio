@@ -2398,22 +2398,29 @@ def pack_name(job: Job) -> str:
     return dielines.pack_name(job)
 
 
+_PROOF_FORMAT_NAMES = frozenset({"proof", "proof_1to1"})
+
+
 def _resolve_wanted(
     formats: list[str] | None, profile_deliverables: list[str]
-) -> tuple[set[str], list[str]]:
-    """把 --formats 解析成交付物名称集合；返回 (集合, 未知项)。不给时取配置档 deliverables + archive。"""
+) -> tuple[set[str], list[str], bool]:
+    """把 --formats 解析成交付物名称集合；返回 (集合, 未知项, 是否显式包含 proof)。不给时取配置档 deliverables + archive。"""
     if not formats:
         names = {dielines.ALIASES.get(d, d) for d in profile_deliverables}
-        return {d for d in names if d in dielines.DELIVERABLES or d in dielines.EXTRA}, []
+        return {d for d in names if d in dielines.DELIVERABLES or d in dielines.EXTRA}, [], False
     wanted: set[str] = set()
     unknown: list[str] = []
+    proof_in_formats = False
     for f in formats:
+        if f in _PROOF_FORMAT_NAMES:
+            proof_in_formats = True
+            continue
         name = dielines.ALIASES.get(f, f)
         if name in dielines.DELIVERABLES or name in dielines.EXTRA:
             wanted.add(name)
         else:
             unknown.append(f)
-    return wanted, unknown
+    return wanted, unknown, proof_in_formats
 
 
 def export_job(
@@ -2431,7 +2438,9 @@ def export_job(
     if job is None:
         return r
     profile = load_profile(job.profile)
-    wanted, unknown = _resolve_wanted(formats, [*profile.deliverables, *profile.archive])
+    wanted, unknown, proof_fmt = _resolve_wanted(formats, [*profile.deliverables, *profile.archive])
+    if proof_fmt:
+        proof = True
     in_pack = {dielines.ALIASES.get(d, d) for d in profile.deliverables}
     if unknown:
         return _fail(

@@ -1207,7 +1207,11 @@ def _delivery(directory: Path, job: Job) -> tuple[Stage, dict[str, Any] | None]:
         files = _files(directory, pack)
         st.cards.append(Card(id="delivery:files", kind="files", title=t("Production pack"),
                              data={"files": files, "folder": _rel(directory, pack)}))  # fmt: skip
-        pdfs = [directory / f["path"] for f in files if f["path"].endswith(dielines.PRODUCTION_PDF)]
+        pdfs = [
+            directory / f["path"]
+            for f in files
+            if f["path"].endswith((dielines.PRODUCTION_PDF, dielines.PRODUCTION_AI))
+        ]
         if st.status == "passed" and pdfs:
             st.status, st.label = "exported", t("Exported · {n} warning", n=n_warn)
             # 导出之后设计又改过：包里还是旧版，不能当成已交付

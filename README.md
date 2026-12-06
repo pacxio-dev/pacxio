@@ -8,9 +8,9 @@
 [![Glama MCP](https://glama.ai/mcp/servers/pacxio-dev/pacxio/badges/score.svg)](https://glama.ai/mcp/servers/pacxio-dev/pacxio)
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 
-Design real, manufacturable packaging — folding cartons, mailer boxes, pouches and bottle labels — without drawing dielines by hand or redrawing broken AI mockups. Describe your product and dimensions to get a parametric dieline, a layered CMYK print PDF rebuilt from your approved concept, named spot finish plates (foil, spot UV, emboss), and a preflighted factory pack.
+Design real, manufacturable packaging — folding cartons, mailer boxes, pouches and bottle labels — without drawing dielines by hand or redrawing broken AI mockups. Describe your product and dimensions to get a parametric dieline, a layered CMYK print PDF and native layered Adobe Illustrator (`.ai`) production file rebuilt from your approved concept, named spot finish plates (foil, spot UV, emboss), and a preflighted factory pack.
 
-Dielines (DXF R12, CF2, vector PDF, SVG) for **most FEFCO and ECMA styles, flexible pouches and bottle/cup labels**, interactive 3D folding previews, and the local Workbench are open source (MIT, runs locally). The **source-layered blueprint pipeline** (auto-measurement, native vector typography/tables/barcodes, 6+1 atomic print tracks, fidelity gates, and 300 ppi PDF/X-4 export) runs via the pacxio cloud service. Works inside **Claude Code, Codex, Antigravity, WorkBuddy** and any stdio MCP client (`dev.pacxio/pacxio`), or try the browser dieline generator.
+Dielines (DXF R12, CF2, vector PDF, SVG) for **most FEFCO and ECMA styles, flexible pouches and bottle/cup labels**, interactive 3D folding previews, and the local Workbench are open source (MIT, runs locally). The **source-layered blueprint pipeline** (auto-measurement, native vector typography/tables/barcodes, 6+1 atomic print tracks, fidelity gates, and 300 ppi PDF/X-4 + native layered `.ai` export) runs via the pacxio cloud service. Works inside **Claude Code, Codex, Antigravity, WorkBuddy** and any stdio MCP client (`dev.pacxio/pacxio`), or try the browser dieline generator.
 
 [Website](https://pacxio.dev/) · [Online Generator](https://pacxio.dev/generator) · [Structure Library](https://pacxio.dev/structures) · [Guides](https://pacxio.dev/guides) · [Install](https://pacxio.dev/install) · [Docs](https://pacxio.dev/docs) · [Examples](https://pacxio.dev/examples) · [PyPI](https://pypi.org/project/pacxio/)
 
@@ -99,7 +99,7 @@ Instead of flattening AI mockups onto a box, pacxio separates structure, copy, g
 |---|---|
 | Parametric dielines for most FEFCO & ECMA box styles, flexible pouches and bottle/cup labels | Source-layered blueprint pipeline (`restore_measure` → `restore_blueprint` → `restore_ingest` → `restore_polish`) |
 | Lossless lines-and-arcs dieline export: DXF R12, CF2, vector PDF and SVG | Native vector typography, tables, barcodes, PDF/X-4 vector gradients and `BiRefNet-lite` background removal |
-| Interactive 3D folding preview with interlocking lock-bottoms and specialty stock shaders (metallic, holographic, pearl, black, textured) | Layered 300 ppi CMYK print PDF, flat-color specialty-paper proofs, white ink underlays and named spot finish plates (foil, spot UV, emboss) |
+| Interactive 3D folding preview with interlocking lock-bottoms and specialty stock shaders (metallic, holographic, pearl, black, textured) | Layered 300 ppi CMYK print PDF/X-4, native layered Adobe Illustrator (`.ai`) production files, flat-color specialty-paper proofs, white ink underlays and named spot finish plates (foil, spot UV, emboss) |
 | Local visual Workbench (`127.0.0.1`) with blueprint & fidelity progress cards, workflow Skill and stdio MCP server | 30+ prepress preflight checks, `ASPECT` / `FIDELITY` gates, specification sheet and factory delivery pack |
 
 The client routes cloud commands automatically. Run `pacxio login` to connect your account. Cloud commands send only the required job files to the service and return previews, reports and delivery files to your local job folder.

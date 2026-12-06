@@ -192,6 +192,13 @@ class Placement(_Strict):
     # 锁定：为 True 时自动还原迭代（restore iterate）不改动此放置；None 时旧 job 不变
     locked: bool | None = None
 
+    @field_validator("source", "clip", mode="before")
+    @classmethod
+    def _posix_rel_path(cls, v: Any) -> Any:
+        if isinstance(v, str) and "\\" in v and not re.match(r"^[A-Za-z]:[/\\]", v) and not v.startswith("\\\\"):
+            return v.replace("\\", "/")
+        return v
+
     @field_validator("colors")
     @classmethod
     def _hex_keys(cls, v: dict[str, ColorSpec] | None) -> dict[str, ColorSpec] | None:
@@ -341,6 +348,13 @@ class FinishPlacement(_Strict):
     # 线更细、间距更小）。只有用户确认工厂能做数码 UV 时才标（2026-10-30 用户定，）
     process: Literal["digital"] | None = None
 
+    @field_validator("source", mode="before")
+    @classmethod
+    def _posix_source(cls, v: Any) -> Any:
+        if isinstance(v, str) and "\\" in v and not re.match(r"^[A-Za-z]:[/\\]", v) and not v.startswith("\\\\"):
+            return v.replace("\\", "/")
+        return v
+
     @model_validator(mode="after")
     def _one_source(self) -> FinishPlacement:
         if (self.source is None) == (self.text is None):
@@ -383,6 +397,13 @@ class Attachment(_Strict):
     # 给标牌厂、盒厂的说明（浮雕层次、底面喷砂……）：写进规格书；不进设计指纹
     note: str | None = Field(default=None, max_length=200)
 
+    @field_validator("source", "relief", mode="before")
+    @classmethod
+    def _posix_source(cls, v: Any) -> Any:
+        if isinstance(v, str) and "\\" in v and not re.match(r"^[A-Za-z]:[/\\]", v) and not v.startswith("\\\\"):
+            return v.replace("\\", "/")
+        return v
+
 
 class SurfaceCoverage(_Strict):
     scope: Literal["outside_all", "panels"] = "outside_all"
@@ -402,6 +423,13 @@ class SurfaceExclusion(_Strict):
     panel: str
     box: Box
     source: str | None = None  # 为空时整个矩形，否则用 SVG 实际轮廓（包括孔洞）
+
+    @field_validator("source", mode="before")
+    @classmethod
+    def _posix_source(cls, v: Any) -> Any:
+        if isinstance(v, str) and "\\" in v and not re.match(r"^[A-Za-z]:[/\\]", v) and not v.startswith("\\\\"):
+            return v.replace("\\", "/")
+        return v
 
 
 class SurfaceTreatment(_Strict):

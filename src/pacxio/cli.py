@@ -3987,7 +3987,7 @@ def export(
         typer.Option(
             "--formats",
             help=t(
-                "Comma-separated: print,finish,pdf,dxf,cf2,spec,report,preview,svg (default: the profile's deliverables)"
+                "Comma-separated: print,ai,finish,pdf,dxf,cf2,spec,report,preview,svg (default: the profile's deliverables)"
             ),
         ),
     ] = None,
@@ -4024,6 +4024,7 @@ def _configure_utf8_stdio() -> None:
 
 
 def main() -> None:
+    import errno
     import sys
 
     from pacxio.cloud import telemetry
@@ -4034,6 +4035,14 @@ def main() -> None:
     main_hook()  # 闭源命令在云端模式下转给合成服务（）
     try:
         app()
+    except OSError as exc:
+        # Windows 桌面端（如 WorkBuddy）在无控制台句柄或提前关闭 stdout 管道时，
+        # Rich/Typer 刷写帮助文本会抛出 Errno 22 (EINVAL) 或 BrokenPipeError，属管道断开而非业务异常。
+        if exc.errno in (errno.EINVAL, errno.EPIPE) or isinstance(exc, BrokenPipeError):
+            return
+        words = [a for a in sys.argv[1:3] if not a.startswith("-")]
+        telemetry.record_exception(" ".join(words) or "cli", exc, surface="cli")
+        raise
     except Exception as exc:  # noqa: BLE001
         words = [a for a in sys.argv[1:3] if not a.startswith("-")]
         telemetry.record_exception(" ".join(words) or "cli", exc, surface="cli")

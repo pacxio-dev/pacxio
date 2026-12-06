@@ -162,7 +162,7 @@ compensation:                  # 见
   folding_carton: { k_panel: 1.0, k_height: 1.0, k_lid: 1.0 }
   corrugated:     { k_panel: 1.0, k_height: 1.0, k_lid: 1.0, k_flap: 0.5 }   # k_lid：飞机盒的盖（v0.2）
 
-deliverables: [production_pdf, spec_sheet, dxf]   # 交付包（发给工厂）：分层的生产文件、规格书、刀模 DXF（）
+deliverables: [production_pdf, production_ai, spec_sheet, dxf]   # 交付包（发给工厂与设计师）：印刷 PDF、原生分层 AI、规格书、刀模 DXF
 archive: [confirm_png, preflight_report, preview_png, dieline_pdf, cf2, finish_pdfs]   # 存档（<交付包>_archive/，工厂另要时再给）
 file_preferences:
   editable_source: layered_pdf   # 有工厂要求 ai / cdr 时在这里标注

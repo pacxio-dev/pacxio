@@ -256,7 +256,7 @@ def test_documented_workflow_runs_end_to_end(
     code, out = cli("export", J, "--proof")
     assert code == 0, out["errors"]
     pack, archive = Path(out["data"]["pack_dir"]), Path(out["data"]["archive_dir"])
-    assert len(list(pack.iterdir())) == 3  # 生产文件、规格书、刀模 DXF
+    assert len(list(pack.iterdir())) == 4  # 印刷 PDF、原生分层 AI、规格书、刀模 DXF
     assert {p.name for p in archive.iterdir()} >= {
         "proof_1to1.pdf", "dieline.pdf", "dieline.cf2", "finish_foil_gold.pdf",
         "preflight_report.json", "preflight_report.pdf", "preview.png", "job.json",

@@ -14,8 +14,9 @@ If there are errors, fix each one by its `fix` (`references/troubleshooting.md`)
 pacxio export jobs/<name> --proof --require-approval
 ```
 
-The delivery pack is in `jobs/<name>/out/<name>_<style>_<L>x<W>x<H>/`. Send the whole folder to the factory. It usually holds three files (multi-part styles get one production file and one DXF per part, with the part name in the file name):
-- `<name>_production.pdf`: the production file, in layers (print artwork / cut / crease / each finish / glue areas / callouts). Callouts sit only outside the bleed: panel sizes, blank size, line type and finish legend, each in its own non-printing spot color. Layers can be toggled only in Acrobat; Illustrator opens it as one layer, told apart by spot colors;
+The delivery pack is in `jobs/<name>/out/<name>_<style>_<L>x<W>x<H>/`. Send the whole folder to the factory. It usually holds four files (multi-part styles get one production PDF, one native layered `.ai`, and one DXF per part, with the part name in the file name):
+- `<name>_production.pdf`: the print-ready PDF/X-4 production file, in OCG layers (print artwork / cut / crease / each finish / glue areas / callouts). Callouts sit only outside the bleed: panel sizes, blank size, line type and finish legend, each in its own non-printing spot color;
+- `<name>_production.ai`: the native layered Adobe Illustrator file (AI 8.0 compatible, opens with editable top-level layers in Illustrator CS6–CC 2026) containing separate locked/non-printing dieline, callout, glue/keep-clear, named-spot finish, native CMYK vector/gradient, and embedded 300 ppi CMYK raster layers;
 - `<name>_spec.pdf`: the spec sheet (every check, and "before this goes to the factory");
 - `<name>_dieline.dxf`: the die DXF (units mm).
 - With attachments (metal badges) there is also `<name>_attach_<id>.svg`: the 1:1 artwork for the badge maker (`references/finishes.md`, "Attachments").

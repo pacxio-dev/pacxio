@@ -23,6 +23,7 @@ from pacxio.messages import lang as lang_now
 from pacxio.messages import t
 
 TIMEOUT_S = 60
+FILE_TIMEOUT_S = 180
 RETRY_STATUSES = frozenset({429, 502, 503, 504, 520, 522, 524})
 MAX_RETRIES = 3
 RETRY_BASE_S = 0.5
@@ -58,7 +59,7 @@ def _parse_retry_after(value: str | None) -> float | None:
 
 
 def _is_transient_os_error(exc: BaseException) -> bool:
-    if isinstance(exc, (ConnectionRefusedError, socket.gaierror)):
+    if isinstance(exc, (ConnectionRefusedError, socket.gaierror, ssl.SSLCertVerificationError)):
         return False
     if isinstance(
         exc,
@@ -66,6 +67,7 @@ def _is_transient_os_error(exc: BaseException) -> bool:
             ConnectionResetError,
             BrokenPipeError,
             TimeoutError,
+            ssl.SSLError,
             http.client.RemoteDisconnected,
             http.client.BadStatusLine,
             http.client.IncompleteRead,
@@ -135,10 +137,19 @@ class Client:
                 conn.close()
 
     def _send_direct(
-        self, method: str, target: str, payload: bytes | None, headers: dict[str, str]
+        self,
+        method: str,
+        target: str,
+        payload: bytes | None,
+        headers: dict[str, str],
+        *,
+        timeout: float = TIMEOUT_S,
     ) -> tuple[int, bytes, float | None]:
         conn, reused = self._get_conn()
         try:
+            conn.timeout = timeout
+            if conn.sock is not None:
+                conn.sock.settimeout(timeout)
             conn.request(method, target, body=payload, headers=headers)
             resp = conn.getresponse()
             raw = resp.read()
@@ -176,11 +187,17 @@ class Client:
             raise
 
     def _send_urllib(
-        self, method: str, url: str, payload: bytes | None, headers: dict[str, str]
+        self,
+        method: str,
+        url: str,
+        payload: bytes | None,
+        headers: dict[str, str],
+        *,
+        timeout: float = TIMEOUT_S,
     ) -> tuple[int, bytes, float | None]:
         req = urllib.request.Request(url, data=payload, method=method, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=TIMEOUT_S) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return int(resp.status), bytes(resp.read()), _parse_retry_after(
                     resp.headers.get("Retry-After")
                 )
@@ -201,6 +218,7 @@ class Client:
         params: dict[str, str] | None = None,
         auth: bool = True,
         retry: bool = False,
+        timeout: float = TIMEOUT_S,
     ) -> bytes:
         if auth and not self.token:
             raise CloudError(
@@ -229,9 +247,13 @@ class Client:
         for attempt in range(max_attempts):
             try:
                 if direct:
-                    status, raw, retry_after = self._send_direct(method, target, payload, headers)
+                    status, raw, retry_after = self._send_direct(
+                        method, target, payload, headers, timeout=timeout
+                    )
                 else:
-                    status, raw, retry_after = self._send_urllib(method, url, payload, headers)
+                    status, raw, retry_after = self._send_urllib(
+                        method, url, payload, headers, timeout=timeout
+                    )
             except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as e:
                 if attempt + 1 < max_attempts and _is_transient_os_error(e):
                     _backoff(attempt, None)
@@ -279,6 +301,7 @@ class Client:
             data=data,
             params={"sha256": sha},
             retry=True,
+            timeout=FILE_TIMEOUT_S,
         )
 
     def put_inbox(self, job: str, sha: str, name: str, data: bytes) -> None:
@@ -287,6 +310,7 @@ class Client:
             f"/v1/jobs/{job}/inbox/{sha}/{urllib.parse.quote(name, safe='')}",
             data=data,
             retry=True,
+            timeout=FILE_TIMEOUT_S,
         )
 
     def start_run(
@@ -305,7 +329,12 @@ class Client:
         return dict(self._json("GET", f"/v1/runs/{run}", retry=True))
 
     def get_file(self, job: str, rel: str) -> bytes:
-        return self._req("GET", f"/v1/jobs/{job}/files/{urllib.parse.quote(rel)}", retry=True)
+        return self._req(
+            "GET",
+            f"/v1/jobs/{job}/files/{urllib.parse.quote(rel)}",
+            retry=True,
+            timeout=FILE_TIMEOUT_S,
+        )
 
     # ---- 账户（S4）----
     def device_start(self, client_label: str) -> dict[str, Any]:

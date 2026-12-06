@@ -62,7 +62,7 @@
 | `mockup` | 3D mockup (view only; `--require` declares information that must appear) |
 | `approve` | Record the user's confirmation of the dieline confirmation image (the only gate before export); `--status` only shows it |
 | `preflight` | Preflight check, writes the report |
-| `export` | Delivery pack (production files + spec sheet + die DXF) and archive (confirmation image `confirm.png`, proof, preflight report …); refused with errors, and without confirmation when `--require-approval` is given |
+| `export` | Delivery pack (layered production PDF + native layered Adobe Illustrator `.ai` + spec sheet + die DXF) and archive (confirmation image `confirm.png`, proof, preflight report …); `--formats` also accepts `proof` alongside `production_pdf`, `production_ai`, `spec_sheet`, `dxf`, `cf2`, `dieline_pdf`, `finish_pdfs`; refused with errors, and without confirmation when `--require-approval` is given |
 
 Every command supports `--json`, printing `{ok, command, job, artifacts, data, errors, warnings}`; exit codes are 0 success, 1 errors, 2 bad arguments, 3 missing environment.
 
