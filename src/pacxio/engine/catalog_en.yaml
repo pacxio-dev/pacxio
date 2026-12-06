@@ -630,7 +630,7 @@ editable:
     window_shape: {octagon: Octagonal window, tap: Spout opening, low: Low take-out opening}
     hang_hole: {euro: Euro slot, round: Round hole, none: None}
     axis: {H: Upright (normal), L: On its side along L, W: On its side along W}
-    hanger_layers: {null: Default, 1: Single, 2: Double folded}
+    hanger_layers: {null: Default (double folded), 1: Single, 2: Double folded}
     seam_wall: {long: Long wall, short: End wall}
     wall: {long: Long wall, short: End wall}
     rim_on: {all: All four, long: Long walls, end: End walls, front: Front wall}

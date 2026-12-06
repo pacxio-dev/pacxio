@@ -426,5 +426,28 @@ def _body_ring(dl: Dieline) -> BoxModel:
                 ),
             )
         )
+        if "hanger_back" in ids:
+            # 双层对折挂板第二层：沿对折线 y1 向前 180° 折下，印刷面朝向正面 (0, -1, 0)
+            rect_b = dl.panel("hanger_back").polygon.bbox()
+            bx0, by0, bx1, by1 = rect_b
+            eps = max(0.35, float(dl.caliper_mm))
+            def _hback(u: float, v: float) -> Vec3:
+                px, py, pz = body_point("back", u, v)
+                return (px, py - eps, pz)
+            box.faces.append(
+                Face(
+                    "hanger_back",
+                    "hanger_back",
+                    "挂板正面",
+                    (0, -1, 0),
+                    rect_b,
+                    (
+                        _hback(bx0, y0),
+                        _hback(bx1, y0),
+                        _hback(bx1, y1),
+                        _hback(bx0, y1),
+                    ),
+                )
+            )
         box.z = max(box.z, y1 - z0)
     return box

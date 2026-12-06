@@ -26,8 +26,8 @@ def _carton_top(end: End) -> str | None:
     """现有组合彩盒的顶：插舌盖挂背面、挂板在背面（盖在正面）、粘合外翼在正面、山形；别的面号走积木拼装。"""
     if end.kind == "lid_tuck" and end.on in (None, BACK):
         return "tuck"
-    if end.kind == "hanger" and end.on in (None, BACK) and end.hanger_layers != 2:
-        return "hanger"  # 现有挂钩盒是单层挂板；双层走积木拼装
+    if end.kind == "hanger" and end.on in (None, BACK):
+        return "hanger"  # 现有挂钩盒支持单/双层（默认双层对折）
     if end.kind == "seal" and end.on in (None, FRONT):
         return "seal"
     return "gable" if end.kind == "gable" else None
@@ -79,6 +79,8 @@ def match(p: StructureParams, material: Material) -> tuple[str, dict[str, Any]] 
             return None  # 现有彩盒两端插舌 / 防尘翼一样长
         params |= {"tuck_len": tucks.pop()} if tucks else {}
         params |= {"dust_depth": dusts.pop()} if dusts else {}
+        if top == "hanger" and p.top.hanger_layers is not None:
+            params["hanger_layers"] = p.top.hanger_layers
     elif b.form == "tube":
         te, be = p.top, p.bottom
         if (te.slot_options() or be.slot_options() or p.seam.offset is not None or p.seam.partition

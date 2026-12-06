@@ -613,8 +613,7 @@ class End(BaseModel):
     )
     hanger_layers: Literal[1, 2] | None = Field(
         default=None,
-        description="挂板（hanger）层数：1 单层（挂孔离远边）/ 2 双层对折（挂孔离对折线，0240）；"
-        "不给：卡纸单层、瓦楞双层（同一份挂板代码，§20）",
+        description="挂板（hanger）层数：2 双层对折（默认，正反皆印刷面、挂孔离对折线）/ 1 单层（挂孔离远边）",
     )
 
     def slot_options(self) -> list[str]:

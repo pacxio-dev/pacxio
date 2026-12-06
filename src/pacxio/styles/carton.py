@@ -203,7 +203,7 @@ class CartonStyle(RteStyle):
     version: ClassVar[str] = "0.2.0"  # 0.2.0：插舌压线两端改成切口（2026-11-07）
     panel_order: ClassVar[tuple[str, ...]] = (
         "glue", "back", "side_a", "front", "side_b",
-        "top_lid", "top_tuck", "dust_ta", "dust_tb", "hanger",
+        "top_lid", "top_tuck", "dust_ta", "dust_tb", "hanger", "hanger_back",
         "top_back", "top_side_a", "top_front", "top_side_b",
         "roof_back", "handle_back", "end_a", "roof_front", "handle_front", "end_b",
         "btm_lid", "btm_tuck", "dust_ba", "dust_bb",

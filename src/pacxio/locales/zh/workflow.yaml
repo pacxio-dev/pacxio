@@ -51,6 +51,7 @@ Fold a sample box to check orientation before production: 批量生产前折一�
 'Format: {conventions: paint, items: [...]}': '格式：{conventions: paint, items: [...]}'
 Get the exact content from the user or brand owner, then use `content edit <job> <id> --text ... --clear pending`: 向用户或品牌方要到准确内容后 `content edit <job> <id> --text ... --clear pending`
 Hanger: 挂板
+Hanger (front): 挂板正面
 Have the decision-maker select a direction (`concept gen` / `concept import` → `concept choose`): 先出概念图让决策者定方向（`concept gen` / `concept import` → `concept choose`）
 If needed, add a brand-name line with `art add ... --content {id}`: 需要的话 `art add ... --content {id}` 加一行品牌名文字
 If these panels should carry information (brand, product description, barcode, etc.), add it: 如果这些面应该有信息（品牌、产品说明、条码等），请补上

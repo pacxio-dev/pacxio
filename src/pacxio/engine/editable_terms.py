@@ -112,7 +112,7 @@ OPTIONS: dict[str, dict[Any, str]] = {
     "window_shape": {"octagon": "八角窗", "tap": "出液口", "low": "下部取货口"},
     "hang_hole": {"euro": "欧式孔", "round": "圆孔", "none": "不开"},
     "axis": {"H": "竖放（常规）", "L": "沿长横放", "W": "沿宽横放"},
-    "hanger_layers": {None: "默认", 1: "单层", 2: "双层对折"},
+    "hanger_layers": {None: "默认（双层对折）", 1: "单层", 2: "双层对折"},
     "seam_wall": {"long": "长边墙", "short": "端墙"},
     "rim_on": {"all": "四面", "long": "长边", "end": "端边", "front": "前墙"},
     "rim_ends": {"none": "不处理", "drop": "折下去", "wrap": "包过去"},

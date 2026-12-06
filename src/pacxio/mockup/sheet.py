@@ -288,7 +288,12 @@ def content_section(cur: _Cursor, content: ContentMap) -> None:
         cx = MARGIN + col * (col_w + GAP)
         cur.y = ys[col]
         cur.text(
-            display_name(FACE_LABELS.get(key, "挂板" if key == "hanger" else key)),
+            display_name(
+                FACE_LABELS.get(
+                    key,
+                    "挂板正面" if key == "hanger_back" else ("挂板背面" if key == "hanger" else key),
+                )
+            ),
             BODY_PT + 2,
             bold=True,
             x=cx,

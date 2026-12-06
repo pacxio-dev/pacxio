@@ -71,6 +71,7 @@ def carton_recipe(kind: str, hanger: bool = False) -> FoldRecipe:
     moves |= tuck_end("top", first)
     if hanger:
         moves["hanger"] = FoldAction(())
+        moves["hanger_back"] = action(1, 180.0, layer=-2)
     return FoldRecipe("front", moves, first + 1, first - 1)
 
 

@@ -251,7 +251,13 @@ def check_content(
         )
     if cm.background_only:
         faces = t(", ").join(
-            display_name(FACE_LABELS[k]) if k in FACE_LABELS else t("Hanger") if k == "hanger" else k
+            display_name(FACE_LABELS[k])
+            if k in FACE_LABELS
+            else t("Hanger (front)")
+            if k == "hanger_back"
+            else t("Hanger")
+            if k == "hanger"
+            else k
             for k in cm.background_only
         )
         out.append(

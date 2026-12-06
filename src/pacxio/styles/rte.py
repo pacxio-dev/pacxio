@@ -516,9 +516,10 @@ class RteStyle:
             poly = poly.transformed(shift)
             bx, by, bx1, by1 = poly.bbox()
             frame = Affine.translate(bx, by)
-            if pid == "top_lid":
+            if pid in ("top_lid", "hanger_back"):
                 # 顶盖挂在背面上沿、插舌从正面打开：盖上的图文按开盒的顺手方向，从正面看是正的，
-                # 所以在展开图里转 180°（2026-10-20 用户决定；实物方向仍待打样确认）
+                # 所以在展开图里转 180°（2026-10-20 用户决定；实物方向仍待打样确认）；
+                # 双层挂板第二层（hanger_back）向前 180° 对折贴合后正立面向正面，展开图同样转 180°
                 frame = Affine(-1, 0, 0, -1, bx1, by1)
             panels.append(
                 Panel(

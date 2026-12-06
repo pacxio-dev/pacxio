@@ -157,7 +157,7 @@ class SlotEnd(BaseModel):
     kind: str
     on: Wall | None = None
     hanger_layers: Literal[1, 2] | None = Field(
-        default=None, description="挂板层数；不给：卡纸单层、瓦楞双层（hanger_layers()）"
+        default=None, description="挂板层数；不给：默认双层对折（hanger_layers()）"
     )
     flap: FlapRule = "half"
     overlap: float | None = None
@@ -1074,12 +1074,12 @@ def lid_lock(p: SlottedAssembledParams, d: SlotDims) -> bool:
 
 
 def hanger_layers(spec: SlotEnd, d: SlotDims) -> int:
-    """挂板层数：给了照给的；不给卡纸单层、瓦楞双层。"""
-    return spec.hanger_layers or (1 if paperboard(d) else 2)
+    """挂板层数：给了照给的；默认双层对折（正反皆印刷面、承重翻倍；单层需显式传 1）。"""
+    return spec.hanger_layers or 2
 
 
-def hanger_hr(p: SlottedAssembledParams, layers: int) -> tuple[float, float]:
-    h, r = HANGER_SINGLE if layers == 1 else HANGER_DOUBLE
+def hanger_hr(p: SlottedAssembledParams, layers: int, d: SlotDims | None = None) -> tuple[float, float]:
+    h, r = HANGER_SINGLE if (layers == 1 or (d is not None and paperboard(d))) else HANGER_DOUBLE
     return (p.hanger_h if p.hanger_h is not None else h,
             p.hanger_radius if p.hanger_radius is not None else r)  # fmt: skip
 
@@ -1089,10 +1089,10 @@ def _proxy_dims(d: SlotDims, lid: LidDims, wb: float) -> RteDims:
                    ti=lid.ti, tr=lid.tr, dd=lid.dd, off=0.0, gw=d.jw)  # fmt: skip
 
 
-def header(p: SlottedAssembledParams, x0: float, x1: float, wall: str, layers: int = 2) -> Block:
+def header(p: SlottedAssembledParams, x0: float, x1: float, wall: str, layers: int = 2, d: SlotDims | None = None) -> Block:
     """挂板（底端画法：从 y = 0 往 −y），和彩盒共用 styles.hanger.hanger_piece：
-    双层（默认）第一层高 v、对折线、第二层高 v（远端圆角），两层的挂孔按对折线对称；单层同彩盒挂钩盒。"""
-    v, r = hanger_hr(p, layers)
+    双层（默认）第一层高 v、对折线、第二层高 v（对折线处对称圆角、远端直角平齐盒顶），两层的挂孔按对折线对称；单层同彩盒单层挂钩盒。"""
+    v, r = hanger_hr(p, layers, d)
     piece = hanger_piece(p, v, r, x0, x1, 0.0, wall, layers)  # 顶端画法，翻到底端
     flip = Affine(1, 0, 0, -1, 0, 0)
     block = Block(outline=_backwards([flip.apply_segment(q) for q in piece.outline]))
@@ -1105,7 +1105,7 @@ def header(p: SlottedAssembledParams, x0: float, x1: float, wall: str, layers: i
     block.poses = {"hanger": ("wall", wall)}
     block.sizes = {"hanger": (x1 - x0, v)}
     if layers == 2:
-        block.folds["hanger_back"] = action(1, 180.0, layer=1)
+        block.folds["hanger_back"] = action(1, 180.0, layer=-2)
         block.poses["hanger_back"] = ("wall_fold", wall)
         block.sizes["hanger_back"] = (x1 - x0, v)
     return block
@@ -1118,7 +1118,7 @@ def lid_block(
     lid = lid_dims(p, d, k_lid)
     hang = wall_on(spec) if spec.kind == "hanger" else None
     wall = OPPOSITE[hang] if hang else wall_on(spec)
-    head = header(p, *body.span(hang), hang, hanger_layers(spec, d)) if hang else None
+    head = header(p, *body.span(hang), hang, hanger_layers(spec, d), d) if hang else None
     lx0, lx1 = body.span(wall)
     # 盖 + 插舌、防尘翼用彩盒那份已校准的组件（RTE 插舌头 v2、防尘翼卡口），开槽箱只给尺寸、
     # 防尘翼根部按开槽宽让开（2026-11-07 插舌盖合并，GEOMETRY_ENGINE.md §20）
@@ -2156,7 +2156,7 @@ class SlottedAssembled:
                     )
             if spec.kind == "hanger":
                 try:
-                    header(p, *body.span(wall_on(spec)), wall_on(spec), hanger_layers(spec, d))
+                    header(p, *body.span(wall_on(spec)), wall_on(spec), hanger_layers(spec, d), d)
                 except ValueError as e:
                     bad(str(e), translate("Adjust hanger_h or the hang hole dimensions"))
             if spec.kind in ("hang_tab", "hang_mid", "display"):
@@ -2370,7 +2370,7 @@ class SlottedAssembled:
         dl = assemble(style_id=self.id, params=p, material=material, profile=profile,
                       outline=Path(out, closed=True), polys=polys, creases=creases,
                       inner_cuts=top.cuts + bottom.cuts + wall_cuts,
-                      ups={"top_back": "down", "top_lid": "down"},
+                      ups={"top_back": "down", "top_lid": "down", "hanger_back": "down"},
                       provisional={pid for pid, (role, _) in polys.items() if role != PanelRole.BODY},
                       hinges={b: f"crease_{a}_{b}" for a, b in zip(ring, ring[1:], strict=False)},
                       meta=meta)  # fmt: skip

@@ -392,6 +392,7 @@ def _carton_plan(dl: Dieline) -> FoldPlan:
     moves = {pid: Move(a.keys, a.layer) for pid, a in acts.items()}
     if top == "hanger":
         moves["hanger"] = Move(())
+        moves["hanger_back"] = Move(action(1, 180.0, layer=-2).keys, -2)
     return FoldPlan("front", moves, last, first - 1, 2, 2)
 
 

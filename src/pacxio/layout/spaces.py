@@ -40,7 +40,12 @@ class BodyStrip:
 
 def body_strip(dl: Dieline) -> BodyStrip:
     walls = sorted(
-        (p for p in dl.panels if p.role == PanelRole.BODY), key=lambda p: p.polygon.bbox()[0]
+        (
+            p
+            for p in dl.panels
+            if p.role == PanelRole.BODY and p.id not in ("hanger", "hanger_back")
+        ),
+        key=lambda p: p.polygon.bbox()[0],
     )
     unsupported = LayoutError(
         Issue(
