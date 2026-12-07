@@ -245,3 +245,11 @@
 '{finish}{color} (screen reference {hexrgb}, follow physical swatch){white}': '{finish}{color}（屏幕示意色 {hexrgb}，以纸样为准）{white}'
 '{id}, {area}; spot color {spot}; separate white ink PDF [factory to confirm white ink process: UV offset white / screen white]': '{id}，{area}；专色 {spot}；单独一份白墨 PDF【请工厂确认白墨工艺：UV 胶印白 / 丝印白】'
 'Requirement: white ink underlay choked inward {choke} mm relative to CMYK (fine strokes protected, initial value)': '要求：白墨打底比四色向内缩 {choke} mm（细线 / 小字已保护，【初值】）'
+"Rim curl, bottom fold, side seam overlap, and lid fit tolerances are initial values: confirm with the cup converting factory and use food-contact PE cupstock (double PE for frozen / cold contents)": "卷口余量、咬底折边、热封搭接与套盖配合允差均为【初值】：请由制杯厂模具确认，并选用食品接触级 PE 淋膜杯纸（冷饮/冰淇淋用双 PE）"
+"Cup / tub style": "杯 / 桶型"
+"Tapered cup: bottom Ø{db} mm × top Ø{dt} mm × visible height {h} mm; flat bounding box {w} × {fh} mm": "锥形纸杯/桶：底径 Ø{db} mm × 口径 Ø{dt} mm × 可见杯高 {h} mm；展开包围盒 {w} × {fh} mm"
+"Forming allowances": "成型余量"
+"Top rim curl {rc} mm, bottom knurl fold {bf} mm, ultrasonic/heat-seal side seam {ov} mm (no text / barcodes in forming zones; initial values)": "上沿卷口 {rc} mm、下沿咬底折边 {bf} mm、侧边超声波/热封搭接 {ov} mm（成型区内不放文字/条码，【初值】）"
+"Slip-on lid": "套盖"
+", printable skirt band {h} mm high": "，可印刷盖侧裙条高 {h} mm"
+"Circular printed lid top Ø{d} mm{skirt} (initial value)": "圆形可印刷盖顶 Ø{d} mm{skirt}（【初值】）"

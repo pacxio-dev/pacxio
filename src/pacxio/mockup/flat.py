@@ -82,6 +82,7 @@ STYLES_WITH_FLAT = {
     "label_panel",
     "label_wrap",
     "label_cone",
+    "paper_tub",
     # 几何引擎单部件结构（如通过 --fefco / --ecma / structures suggest 创建的扣底盒、飞机盒等）
     "structure",
 }

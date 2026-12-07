@@ -19,6 +19,7 @@ from pacxio.styles.label import LabelConeStyle, LabelPanelStyle, LabelWrapStyle
 from pacxio.styles.lockbottom import AutolockStyle, SnaplockStyle
 from pacxio.styles.mailer_closures import FrontLockMailerStyle, TearSealMailerStyle
 from pacxio.styles.mailer_tuck import InnerTuckMailerStyle
+from pacxio.styles.paper_tub import PaperTubStyle
 from pacxio.styles.pouch import (
     PouchBacksealStyle,
     PouchFlatBottomStyle,
@@ -48,6 +49,7 @@ register(DrawerStyle())
 register(LabelPanelStyle())
 register(LabelWrapStyle())
 register(LabelConeStyle())
+register(PaperTubStyle())
 register(PouchStandupStyle())
 register(SachetStyle())
 register(PouchBacksealStyle())
@@ -94,6 +96,7 @@ __all__ = [
     "BoxStyle",
     "DrawerStyle",
     "MailerStyle",
+    "PaperTubStyle",
     "RteStyle",
     "SlottedStyle",
     "SnaplockStyle",

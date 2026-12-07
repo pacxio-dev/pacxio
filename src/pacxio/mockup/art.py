@@ -231,7 +231,7 @@ def render_art(
     # Flat cards and upright headers are actual cut sheets. Their corners and
     # hanging holes must also be absent in static views, not painted as paper.
     if (
-        dl.style_meta.get("layout") in ("flat", "label", "pouch")
+        dl.style_meta.get("layout") in ("flat", "label", "pouch", "paper_tub")
         or dl.style.endswith("_hanger")
         or dl.style_meta.get("paper_cutout")
     ):

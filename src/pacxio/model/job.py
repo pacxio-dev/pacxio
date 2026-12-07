@@ -181,6 +181,10 @@ class Placement(_Strict):
     # skew_x 正值上端往右倒（像斜体）；skew_y 正值往右上升、竖笔保持竖直。None 是不斜，旧 job 不变
     skew_x: float | None = Field(default=None, ge=-30, le=30)
     skew_y: float | None = Field(default=None, ge=-30, le=30)
+    # 弧形排版半径（mm）：正值向上拱起（如彩虹拱字、锥形杯扇面），负值向下微笑弯；每个字沿弧法向径向自然旋转展开，不产生错切。
+    arc_radius_mm: float | None = Field(default=None)
+    # 旋转角度（度，逆时针为正）：以墨迹中心为基点旋转整块横排文字（用于锥形扇面两翼沿切线贴合等）。
+    rotate_deg: float | None = Field(default=None, ge=-180, le=180)
     # 引用信息清单的条目 id：文字内容（或图形素材）以清单为准
     content: str | None = None
     style: str | None = None  # 文字样式（层级）名，见 Job.styles
@@ -245,6 +249,10 @@ class Placement(_Strict):
             raise ValueError(t("vertical_dir applies only to vertical kind=text"))
         if (self.skew_x or self.skew_y) and (self.kind != "text" or self.vertical):
             raise ValueError(t("skew_x and skew_y apply only to horizontal kind=text"))
+        if (self.arc_radius_mm is not None or self.rotate_deg) and (self.kind != "text" or self.vertical):
+            raise ValueError(t("arc_radius_mm and rotate_deg apply only to horizontal kind=text"))
+        if self.arc_radius_mm is not None and abs(self.arc_radius_mm) < 15.0:
+            raise ValueError(t("arc_radius_mm magnitude must be at least 15 mm"))
         if self.vertical and self.hanging_indent is not None:
             raise ValueError(t("hanging_indent is unavailable for vertical text"))
         if self.align in ("top", "bottom") and not self.vertical:
@@ -457,7 +465,7 @@ class SurfaceTreatment(_Strict):
 
 ContainerShape = Literal["cylinder", "jar", "taper", "square"]
 ContainerFinish = Literal[
-    "glass_clear", "glass_amber", "glass_frosted", "pet_clear", "hdpe_white", "plastic_black", "tin"
+    "glass_clear", "glass_amber", "glass_frosted", "pet_clear", "hdpe_white", "plastic_black", "tin", "paper_cream"
 ]
 
 

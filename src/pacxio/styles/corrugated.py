@@ -82,6 +82,10 @@ def assemble(
     hinges：子面 → 铰链压线 id（默认取以它为子面的第一条压线）。
     """
     minx, miny, maxx, maxy = outline.bbox()
+    for _, poly in polys.values():
+        px0, py0, px1, py1 = poly.bbox()
+        minx, miny = min(minx, px0), min(miny, py0)
+        maxx, maxy = max(maxx, px1), max(maxy, py1)
     shift = Affine.translate(-minx, -miny)
     edges = [
         Edge(id="cut_outline", type=EdgeType.CUT, segments=outline.segments),

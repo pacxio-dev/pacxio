@@ -308,7 +308,7 @@ TOOLS: list[dict[str, Any]] = [
                 "file": {"type": "string", "description": t("Path to text-free generated artwork file")},
                 "track": {
                     "type": "string",
-                    "enum": ["auto", "vector_discrete", "vector_gradient", "raster_continuous", "pattern"],
+                    "enum": ["auto", "vector_discrete", "vector_cad", "vector_gradient", "raster_continuous", "pattern"],
                     "description": t("Optional print track override (default auto)"),
                 },
                 "trim": {

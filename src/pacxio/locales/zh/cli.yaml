@@ -78,6 +78,8 @@
 ; "" removes it: ；"" 去掉
 ; --note "" removes it: ；--note "" 去掉
 ; back to horizontal with --clear vertical: ；改回横排用 --clear vertical
+; remove with --clear arc_radius_mm: ；去掉用 --clear arc_radius_mm
+; remove with --clear rotate_deg: ；去掉用 --clear rotate_deg
 ; remove with --clear skew_x: ；去掉用 --clear skew_x
 ; remove with --clear skew_y: ；去掉用 --clear skew_y
 ; screen goes back to conventional: ；screen 改回常规
@@ -607,7 +609,9 @@ started: 已启动
 ? 'text: hanging indent (numbered / bulleted lists). auto = continuation lines align with the text after markers like "1. " "• "; a number = that start in mm from the box''s left edge; 0 = no indent'
 : text：悬挂缩进（编号列表 / 项目符号）。auto = 续行对齐到 "1. " "• " 等标记后文字的起点；数值 = 这个起点离框左边几 mm；0 = 不缩进
 'text: line spacing, multiple of the font size (default 1.2)': text：行距，字号的倍数（默认 1.2）
+'text: radial arc radius (mm, |R| >= 15); positive arches upward, negative curves downward; glyphs fan out naturally without shear': text：径向圆弧半径（mm，绝对值 ≥ 15），正值向上拱、负值向下弯；字形沿圆心法向自然展开不错切
 'text: rise (degrees, -30–30); positive rises to the right while verticals stay upright; pivots on the ink center': text：倾斜（度，-30–30），正值往右上升、竖笔保持竖直；以墨迹中心为基点
+'text: rotation (degrees, -180–180); positive rotates counter-clockwise around the ink center': text：旋转角度（度，-180–180），正值以墨迹中心逆时针旋转
 'text: slant (degrees, -30–30); positive leans the top to the right, like italics; pivots on the ink center': text：倾斜（度，-30–30），正值上端往右倒，像斜体；以墨迹中心为基点
 'text: text style (level) name; font, size etc. come from the style (see style set)': text：文字样式（层级）名，字体、字号等取自样式（见 style set）
 'text: text style name': text：文字样式名
@@ -735,3 +739,5 @@ zinc_alloy (die-cast zinc alloy, default) | aluminum (stamped aluminum): zinc_al
 'Output path for measured blueprint JSON (defaults to <job>/blueprint.json)': '输出的量尺蓝图 JSON 路径（默认 <job>/blueprint.json）'
 'Save local reference crop PNGs for each detected art slot': '为每个识别出的图形槽位导出局部参考裁片 PNG'
 'Auto-trim excess solid/transparent margins around isolated motifs (default: on)': '自动紧裁独立素材四周多余纯色/透明留白（默认开启）'
+'Color-to-Alpha soft unmixing for floating diffuse auras / soft glows on a uniform background (zero hard edge, zero halo)': '纯色底悬浮弥散光晕/柔光阴影的光学色转透明去底（零硬边、零白边、零方框接缝）'
+'Cosine-blend left/right edges horizontally for 360° body wraps without losing interior sharpness': '仅沿水平左右边缘做余弦无缝融合，适合 360° 盒身环绕包裹且不损失内部锐度'

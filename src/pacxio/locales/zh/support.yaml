@@ -129,6 +129,8 @@ hanging_indent {indent:g} mm must be smaller than the text box width {width:g} m
 'kind={kind} requires: {fields}': kind={kind} 必须提供：{fields}
 scope=panels requires panels. Omit panels for outside_all.: scope=panels 时必须给 panels；outside_all 不给 panels
 skew_x and skew_y apply only to horizontal kind=text: skew_x / skew_y（倾斜）只用于横排的 kind=text
+arc_radius_mm and rotate_deg apply only to horizontal kind=text: arc_radius_mm / rotate_deg（弧形/旋转）只用于横排的 kind=text
+arc_radius_mm magnitude must be at least 15 mm: arc_radius_mm 半径绝对值不能小于 15 mm
 space={space} applies to image, vector, and placeholder. It is unavailable for {kind}.: space={space} 只用于 image / vector /
   placeholder（{kind} 不支持）
 style applies only to kind=text: style（文字样式）只用于 kind=text
@@ -173,3 +175,7 @@ vertical applies only to kind=text: vertical（竖排）只用于 kind=text
 'Check that the font file exists and is a valid static OTF/TTF/TTC font': 请确认字体文件存在且为有效的静态 OTF / TTF / TTC 字体
 'System font {name}: {license}; embedding flag {embedding}': '系统字体 {name}：{license}；嵌入许可位 {embedding}'
 ' (cloud upload authorized by {by})': '（云端上传已由 {by} 授权确认）'
+'Text {id} enters the {zone} forming zone ({panel}) and will be rolled, tucked, or covered in sealing': '文字 {id} 落入{zone}成型区（{panel}），制杯卷口、咬底或热封搭接时会被卷折或盖住'
+'Move the text into the visible safe area away from the rim curl, bottom fold, and side seam overlap': '把文字移回可见安全区内，避开卷口余量、咬底折边与侧边热封搭接'
+'Barcode {id} enters the {zone} forming zone ({panel}) and may be unreadable after cup forming': '条码 {id} 落入{zone}成型区（{panel}），制杯成型后可能无法识读'
+'Move the barcode into the visible cup wall area away from forming zones': '把条码移入杯壁可见安全区，避开成型余量'

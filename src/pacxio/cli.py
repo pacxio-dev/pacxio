@@ -1410,6 +1410,12 @@ SKEW_X_HELP = t(
 SKEW_Y_HELP = t(
     "text: rise (degrees, -30–30); positive rises to the right while verticals stay upright; pivots on the ink center"
 )
+ARC_RADIUS_HELP = t(
+    "text: radial arc radius (mm, |R| >= 15); positive arches upward, negative curves downward; glyphs fan out naturally without shear"
+)
+ROTATE_DEG_HELP = t(
+    "text: rotation (degrees, -180–180); positive rotates counter-clockwise around the ink center"
+)
 HANGING_HELP = t(
     'text: hanging indent (numbered / bulleted lists). auto = continuation lines align with the text after markers like "1. " "• "; a number = that start in mm from the box\'s left edge; 0 = no indent'
 )
@@ -1610,6 +1616,8 @@ def art_add(
     vertical: Annotated[bool, typer.Option("--vertical", help=VERTICAL_HELP)] = False,
     skew_x: Annotated[float | None, typer.Option("--skew-x", help=SKEW_X_HELP)] = None,
     skew_y: Annotated[float | None, typer.Option("--skew-y", help=SKEW_Y_HELP)] = None,
+    arc_radius: Annotated[float | None, typer.Option("--arc-radius", help=ARC_RADIUS_HELP)] = None,
+    rotate: Annotated[float | None, typer.Option("--rotate", help=ROTATE_DEG_HELP)] = None,
     json_out: JsonOpt = False,
 ) -> None:
     """增加一个图文放置（底色 / 图案 / 图片 / 矢量图形 / 文字），写进 job.json。按顺序自下而上叠放。"""
@@ -1632,6 +1640,7 @@ def art_add(
         "content": content, "style": style, "label": label, "label_en": label_en, "part": part,
         "hanging_indent": _hanging(hanging_indent), "vertical": True if vertical else None,
         "skew_x": skew_x or None, "skew_y": skew_y or None,
+        "arc_radius_mm": arc_radius, "rotate_deg": rotate or None,
     }  # fmt: skip
     _emit(api.art_add(directory, fields), json_out)
 
@@ -1803,6 +1812,16 @@ def art_set(
     skew_y: Annotated[
         float | None, typer.Option("--skew-y", help=SKEW_Y_HELP + t("; remove with --clear skew_y"))
     ] = None,
+    arc_radius: Annotated[
+        float | None,
+        typer.Option(
+            "--arc-radius", help=ARC_RADIUS_HELP + t("; remove with --clear arc_radius_mm")
+        ),
+    ] = None,
+    rotate: Annotated[
+        float | None,
+        typer.Option("--rotate", help=ROTATE_DEG_HELP + t("; remove with --clear rotate_deg")),
+    ] = None,
     locked: Annotated[
         bool | None,
         typer.Option(
@@ -1831,7 +1850,8 @@ def art_set(
         "colors": _color_map(colors), "align": align, "fit": fit, "clip": clip, "source": source,
         "label": label, "label_en": label_en, "tag": tag, "tracking": tracking, "line_height": line_height,
         "hanging_indent": _hanging(hanging_indent), "vertical": True if vertical else None,
-        "skew_x": skew_x, "skew_y": skew_y, "locked": True if locked is True else None,
+        "skew_x": skew_x, "skew_y": skew_y, "arc_radius_mm": arc_radius, "rotate_deg": rotate,
+        "locked": True if locked is True else None,
     }  # fmt: skip
     _emit(api.art_set(directory, art_id, fields, clear_list or None), json_out)
 
@@ -2758,6 +2778,22 @@ def visual_prepare(
             ),
         ),
     ] = False,
+    soft_alpha: Annotated[
+        bool,
+        typer.Option(
+            "--soft-alpha",
+            help=t(
+                "Color-to-Alpha soft unmixing for floating diffuse auras / soft glows on a uniform background (zero hard edge, zero halo)"
+            ),
+        ),
+    ] = False,
+    seamless_x: Annotated[
+        bool,
+        typer.Option(
+            "--seamless-x",
+            help=t("Cosine-blend left/right edges horizontally for 360° body wraps without losing interior sharpness"),
+        ),
+    ] = False,
     background: Annotated[
         str | None,
         typer.Option(
@@ -2802,7 +2838,8 @@ def visual_prepare(
     tgt = _floats(target_mm, 2, "--target-mm")
     opts = PrepareOptions(
         role=role, target_mm=(tgt[0], tgt[1]) if tgt else None, tile_mm=tile_mm, min_ppi=min_ppi,
-        chroma_key=chroma_key, remove_bg=remove_bg, background=bg, tolerance=tolerance,
+        chroma_key=chroma_key, remove_bg=remove_bg, soft_alpha=soft_alpha, seamless_x=seamless_x,
+        background=bg, tolerance=tolerance,
         repair_seams=not no_repair, upscale=upscale, check_text=check_text,
     )  # fmt: skip
     _emit(service.prepare_asset(directory, asset, opts, out), json_out)

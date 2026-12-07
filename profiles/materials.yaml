@@ -76,3 +76,25 @@ pouch_pet_al_rcpp:   { name: PET/AL/RCPP retort laminate (121 °C; ready meals a
 pouch_ny_pe_clear:   { name: Clear NY/PE laminate (freezer and vacuum), type: film_laminate, caliper_mm: 0.09, flute: null, surface: coated, film: clear }
 pouch_mono_pe_white: { name: White mono-material PE/PE (recyclable), type: film_laminate, caliper_mm: 0.11, flute: null, surface: coated, film: white }
 pouch_kraft_pla:     { name: Kraft/PLA laminate (biodegradable),   type: film_laminate, caliper_mm: 0.13, flute: null, surface: uncoated, film: kraft }
+# 食品级淋膜杯纸（纸杯 / 冰淇淋纸桶）：单 PE 适合热饮常温，双 PE 防冷冻冷凝软化；厚度为【初值】
+cup_pe_280:
+  name: Single-PE cupstock 280 g/m²
+  type: folding_carton
+  caliper_mm: 0.36
+  flute: null
+  surface: uncoated
+  face: { rgb: [246, 242, 234], finish: paper, back_rgb: [248, 246, 242], name: Single-PE cupstock }
+cup_double_pe_300:
+  name: Double-PE ice cream cupstock 300 g/m²
+  type: folding_carton
+  caliper_mm: 0.40
+  flute: null
+  surface: uncoated
+  face: { rgb: [244, 239, 229], finish: paper, back_rgb: [244, 239, 229], name: Double-PE cupstock }
+cup_kraft_pe_300:
+  name: Kraft PE-lined cupstock 300 g/m²
+  type: folding_carton
+  caliper_mm: 0.42
+  flute: null
+  surface: uncoated
+  face: { rgb: [196, 165, 126], finish: paper, back_rgb: [244, 240, 234], name: Kraft cupstock }

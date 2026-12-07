@@ -88,6 +88,7 @@ STYLES_WITH_MOCKUP = {
     "label_panel",
     "label_wrap",
     "label_cone",
+    "paper_tub",
     "pouch_standup",
     "sachet_3side",
     "pouch_backseal",
@@ -339,6 +340,11 @@ def _make_mockup(directory: Path, require: list[str] | None = None) -> Result:
 
             folded = container_scene(p.dl, art, m, job.container)
             folded_rough = None  # 贴在瓶上的标签：纹理另有一套键，暂不画反光
+        elif p.dl.style_meta.get("layout") == "paper_tub":  # 锥形纸杯 / 冰淇淋纸桶
+            from pacxio.mockup.container import tub_scene
+
+            folded = tub_scene(p.dl, art, m, job.container)
+            folded_rough = None
         elif p.dl.style_meta.get("layout") == "pouch":  # 软袋：装满鼓起（C5 第二步），另附平放
             from pacxio.mockup.pouch import LAID_VIEW, pouch_scene
             from pacxio.mockup.pouch_fill import filled_scene, pouch_fill
@@ -381,6 +387,12 @@ def _make_mockup(directory: Path, require: list[str] | None = None) -> Result:
         elif p.dl.style_meta.get("layout") == "pouch":
             subtitle = translate("{name} ({style})  pouch {w} x {h} mm  material {material}; filled shape approximated with a bulge of {fill} (initial value, not verified); bottom left is laid flat",
                                  name=name, style=p.dl.style, w=f"{dims['width']:g}", h=f"{dims['height']:g}", material=material, fill=f"{fill:g}")  # fmt: skip
+        elif p.dl.style_meta.get("layout") == "paper_tub":
+            subtitle = translate(
+                "{name} ({style})  cup Ø{db}→Ø{dt} × {h} mm  material {material}  flat {w} × {fh} mm",
+                name=name, style=p.dl.style, db=f"{dims['diameter']:g}", dt=f"{dims['top_d']:g}",
+                h=f"{dims['tub_h']:g}", material=material, w=f"{p.dl.bbox[2]:.1f}", fh=f"{p.dl.bbox[3]:.1f}",
+            )  # fmt: skip
         elif p.dl.style_meta.get("layout") == "flat":
             subtitle = translate("{name} ({style})  flat {w} x {h} mm  caliper {caliper} mm; H is a compatibility placeholder",
                                  name=name, style=p.dl.style, w=f"{p.dl.bbox[2]:g}", h=f"{p.dl.bbox[3]:g}", caliper=f"{p.dl.caliper_mm:g}")  # fmt: skip
@@ -392,7 +404,7 @@ def _make_mockup(directory: Path, require: list[str] | None = None) -> Result:
             )  # fmt: skip
         # 标签没有顶 / 底面、不折叠：MK03（顶 / 底面方向待打样）不适用
         orientation_ok = bool(p.dl.style_meta.get("orientation_verified")) or (
-            p.dl.style_meta.get("layout") in ("label", "pouch")
+            p.dl.style_meta.get("layout") in ("label", "pouch", "paper_tub")
         )
     findings, missing = check_content(
         box,
@@ -477,6 +489,15 @@ def _make_mockup(directory: Path, require: list[str] | None = None) -> Result:
         files += write_scene(
             out,
             {"closed": container_scene(parts[0].dl, art_s, m_s, job.container, SCENE_SEGMENTS)},
+            fingerprint,
+        )
+    elif parts[0].dl.style_meta.get("layout") == "paper_tub":  # 锥形纸杯 / 冰淇淋纸桶（粗网格）
+        from pacxio.mockup.container import SCENE_SEGMENTS, tub_scene
+
+        art_s, m_s = render_art(parts[0].layout, parts[0].dl)
+        files += write_scene(
+            out,
+            {"closed": tub_scene(parts[0].dl, art_s, m_s, job.container, SCENE_SEGMENTS)},
             fingerprint,
         )
     elif parts[0].dl.style_meta.get("layout") == "pouch":  # 装满（默认）/ 平放两种状态

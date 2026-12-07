@@ -266,7 +266,7 @@ def build_box(dl: Dieline) -> BoxModel:
         from pacxio.mockup.pouch import pouch_box
 
         box = pouch_box(dl)
-    elif dl.style_meta.get("layout") in ("flat", "label"):
+    elif dl.style_meta.get("layout") in ("flat", "label", "paper_tub"):
         panel = dl.panel("front")
         x0, y0, x1, y1 = panel.polygon.bbox()
         box = BoxModel(x=x1 - x0, y=y1 - y0, z=dl.caliper_mm)
@@ -280,6 +280,32 @@ def build_box(dl: Dieline) -> BoxModel:
                 ((0, y1 - y0, 0), (x1 - x0, y1 - y0, 0), (x1 - x0, 0, 0), (0, 0, 0)),
             )
         ]
+        if any(p.id == "lid" for p in dl.panels):
+            lrect = dl.panel("lid").polygon.bbox()
+            lx0, ly0, lx1, ly1 = lrect
+            box.faces.append(
+                Face(
+                    "lid",
+                    "lid",
+                    "盖顶",
+                    (0, 0, 1),
+                    lrect,
+                    ((0, ly1 - ly0, 0), (lx1 - lx0, ly1 - ly0, 0), (lx1 - lx0, 0, 0), (0, 0, 0)),
+                )
+            )
+        if any(p.id == "lid_skirt" for p in dl.panels):
+            srect = dl.panel("lid_skirt").polygon.bbox()
+            sx0, sy0, sx1, sy1 = srect
+            box.faces.append(
+                Face(
+                    "lid_skirt",
+                    "lid_skirt",
+                    "盖裙",
+                    (0, 0, 1),
+                    srect,
+                    ((0, sy1 - sy0, 0), (sx1 - sx0, sy1 - sy0, 0), (sx1 - sx0, 0, 0), (0, 0, 0)),
+                )
+            )
         if dl.style_meta.get("folded"):
             rect = dl.panel("back").polygon.bbox()
             width, height = x1 - x0, y1 - y0

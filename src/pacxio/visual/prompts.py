@@ -61,6 +61,7 @@ STYLE_SHAPES = {
     "in the middle; with a pre-glued auto-lock crash bottom)",
     "tray_lid": "a two-piece paperboard gift box (a lid that slides down over a base tray)",
     "drawer": "a paperboard drawer box (an inner tray that slides out of an open-ended sleeve)",
+    "paper_tub": "a tapered paper cup / ice-cream pint tub made of matte PE-coated cupstock with a slip-on paper lid",
 }
 # 软袋（2026-11-10 示例项目 Saltwick：以前落到默认"纸盒"，L / W / H 也按盒子写，AI 画成了纸盒）。
 # 软袋的 L 是袋宽、W 是袋高、H 是底褶 / 侧风琴 / 底深（box-styles.md）。

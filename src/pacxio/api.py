@@ -1337,6 +1337,7 @@ def init_job(
         "flat",
         "label",
         "pouch",
+        "paper_tub",
     ):
         r.warnings.append(
             Issue(
@@ -2119,7 +2120,7 @@ def art_same_face(
 
 SETTABLE_CLEAR = {"clip", "color", "colors", "tag", "style", "font", "size_pt", "tracking",
                   "line_height", "label", "label_en", "fit", "align", "content", "hanging_indent",
-                  "vertical", "skew_x", "skew_y", "locked"}  # fmt: skip
+                  "vertical", "skew_x", "skew_y", "arc_radius_mm", "rotate_deg", "locked"}  # fmt: skip
 
 
 def art_set(
@@ -2535,9 +2536,9 @@ def export_job(
     _report_into(r, report)
     if not approval.ok:
         r.warnings.append(_approval_issue(approval.status))
-    if not all(  # 标签没有盖 / 插舌，不用做折叠方向测试
+    if not all(  # 标签 / 软袋 / 纸杯没有折盒盖与插舌，不用做折叠方向测试
         p.dl.style_meta.get("orientation_verified")
-        or p.dl.style_meta.get("layout") in ("label", "pouch")
+        or p.dl.style_meta.get("layout") in ("label", "pouch", "paper_tub")
         for p in parts
     ):
         r.warnings.append(

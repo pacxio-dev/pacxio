@@ -46,6 +46,7 @@ def expected_static_renderer(style_id: str, multipart: bool) -> str:
         "label_panel",
         "label_wrap",
         "label_cone",
+        "paper_tub",
         "pouch_standup",
         "sachet_3side",
         "pouch_backseal",

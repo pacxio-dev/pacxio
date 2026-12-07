@@ -255,3 +255,33 @@ def test_ai_export_multipart_writes_each_part(tmp_path: Path) -> None:
         layers = _parse_ai_layers((pack / f"{job_id}_{part}_production.ai").read_bytes())
         names = [n for n, _, _, _ in layers]
         assert {"Dieline_Cut", "Dieline_Crease", "Annotations"} <= set(names)
+
+
+def test_ai_export_solid_background_stays_vector_under_isolated_images(tmp_path: Path) -> None:
+    """纯色铺底上直接叠放面内孤立图片（无中间矢量阻挡层）时，Background 必须保持纯矢量色块，图片留在独立 Images 图层。"""
+    job = tmp_path / "vec_bg_box"
+    assert _cli("job", "init", str(job), "--style", "ste", "--L", "95", "--W", "55", "--H", "145")[0] == 0
+
+    img = Image.new("RGBA", (400, 400), (0, 0, 0, 0))
+    ImageDraw.Draw(img).ellipse((40, 40, 360, 360), fill=(180, 182, 185, 220))
+    img.save(job / "shade.png")
+
+    assert _cli("art", "add", str(job), "--kind", "fill", "--color", "2,2,4,0")[0] == 0
+    assert (
+        _cli(
+            "art", "add", str(job), "--kind", "image", "--source", "shade.png",
+            "--panel", "front", "--box", "20,30,50,50",
+        )[0]
+        == 0
+    )
+
+    code, out = _cli("export", str(job), "--formats", "ai")
+    assert code == 0, out
+    ai_path = Path(out["data"]["pack_dir"]) / f"{Job.load(job).job_id}_production.ai"
+    layers = _parse_ai_layers(ai_path.read_bytes())
+    by_name = {name: body for name, _, _, body in layers}
+    assert "Background" in by_name
+    assert b"%AI5_BeginRaster" not in by_name["Background"]
+    assert b" k\n" in by_name["Background"] and b"\nf\nU\n" in by_name["Background"]
+    assert "Images" in by_name
+    assert by_name["Images"].count(b"%AI5_BeginRaster") == 1

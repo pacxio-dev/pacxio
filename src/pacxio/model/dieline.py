@@ -137,11 +137,14 @@ KeepClearKind = Literal[
     "window",
     "waste",
     "eyemark",
+    "rim_curl",
+    "bottom_fold",
 ]
 KEEP_CLEAR_ZH = {"seal": "热封边", "zipper": "拉链压合区", "tear": "撕口", "hang": "挂孔",
                  "overlap": "被盖住的搭接", "gusset": "底褶", "tuck": "风琴折进袋口的部分",
                  "valve": "排气阀", "spout": "吸嘴", "handle": "手提孔", "window": "透明窗（不印白墨）",
-                 "waste": "裁掉的废边", "eyemark": "光标（电眼）通道"}  # fmt: skip
+                 "waste": "裁掉的废边", "eyemark": "光标（电眼）通道",
+                 "rim_curl": "卷口余量", "bottom_fold": "咬底折边"}  # fmt: skip
 # 可以放文字的区（只是告诉工厂 / 设计师位置）：PO01 不查
 TEXT_OK_KINDS = frozenset({"window"})
 

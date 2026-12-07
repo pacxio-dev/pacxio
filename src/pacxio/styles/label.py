@@ -66,6 +66,15 @@ class ConeParams(LabelBase):
         default=None, gt=0, le=360, description="Partial wrap: angle around the bottle; not given = full wrap + overlap"
     )
     overlap: float | None = Field(default=None, ge=0)
+    lid: bool = Field(
+        default=False,
+        description="Include matching circular lid top label panel above the conical fan",
+    )
+    lid_d: float | None = Field(
+        default=None,
+        gt=0,
+        description="Circular lid diameter mm when lid=true (default: top_d + 4 mm)",
+    )
 
 
 def _meta(
@@ -378,17 +387,63 @@ class LabelConeStyle(_LabelStyle):
             Segment(at(top_r, a_left), at(bottom_r, a_left)),
         ]
         outline = Path(segs, closed=True)
-        x0, y0, _, _ = outline.bbox()
-        label = {"kind": "cone", **{k: (round(v, 6) if isinstance(v, float) else v) for k, v in g.items()},
-                 "centre": [-x0, -y0], "bottom_rho": bottom_r, "top_rho": top_r,
-                 "a_left": a_left, "a_right": a_right}  # fmt: skip
+        x0, y0, x1, y1 = outline.bbox()
+        polys: dict[str, tuple[PanelRole, Path]] = {"front": (PanelRole.LABEL, outline)}
+        min_x, min_y, max_x, max_y = x0, y0, x1, y1
+        lid_info: tuple[float, float, float] | None = None
+        if p.lid:
+            rules = label_rules(profile)
+            lid_d = float(p.lid_d) if p.lid_d is not None else float(p.top_d) + 4.0
+            r_lid = lid_d / 2.0
+            gap_mm = 12.0
+            cx_lid = (x0 + x1) / 2.0
+            cy_lid = y1 + gap_mm + r_lid
+            fit = ellipse(cx_lid, cy_lid, r_lid, r_lid, rules.arc_fit_tol_mm)
+            lid_path = Path(fit.segments, closed=True)
+            polys["lid"] = (PanelRole.LABEL, lid_path)
+            outline = Path([*outline.segments, *lid_path.segments], closed=True)
+            lx0, ly0, lx1, ly1 = lid_path.bbox()
+            min_x, min_y = min(min_x, lx0), min(min_y, ly0)
+            max_x, max_y = max(max_x, lx1), max(max_y, ly1)
+            lid_info = (lid_d, cx_lid, cy_lid)
+        label: dict[str, Any] = {
+            "kind": "cone",
+            **{k: (round(v, 6) if isinstance(v, float) else v) for k, v in g.items()},
+            "centre": [round(-min_x, 6), round(-min_y, 6)],
+            "bottom_rho": bottom_r,
+            "top_rho": top_r,
+            "a_left": a_left,
+            "a_right": a_right,
+        }
         if g["wrap"] and g["overlap"]:
             # 先贴的那头（左端）被盖住：沿左边直线往里 overlap 的扇形条
             label["no_key_angle"] = g["overlap"] / ((g["rho_in"] + g["rho_out"]) / 2)
-        dims = {"width": outline.bbox()[2] - x0, "height": outline.bbox()[3] - y0,
+        if lid_info is not None:
+            lid_d, cx_lid, cy_lid = lid_info
+            label["lid_panel"] = {
+                "diameter": round(lid_d, 4),
+                "cx": round(cx_lid - min_x, 6),
+                "cy": round(cy_lid - min_y, 6),
+            }
+        sheet_w, sheet_h = max_x - min_x, max_y - min_y
+        dims = {"width": sheet_w, "height": sheet_h,
                 "diameter": p.L, "top_d": p.top_d, "label_h": p.W}  # fmt: skip
         extra = ["锥台面可展开，展开扇形按圆台精确计算；搭接按中径弧长算"]
-        return self._assemble(p, material, profile, outline, _meta(self, label, dims, extra))
+        if not p.lid:
+            return self._assemble(p, material, profile, outline, _meta(self, label, dims, extra))
+        return assemble(
+            style_id=self.id,
+            params=p,
+            material=material,
+            profile=profile,
+            outline=outline,
+            polys=polys,
+            creases=[],
+            inner_cuts=[],
+            ups={},
+            provisional=set(),
+            meta=_meta(self, label, dims, extra),
+        )
 
 
 __all__ = ["LabelConeStyle", "LabelPanelStyle", "LabelWrapStyle", "cone_geometry", "label_rules"]

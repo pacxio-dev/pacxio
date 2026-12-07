@@ -37,11 +37,12 @@ FINISH_RGB: dict[str, tuple[int, int, int]] = {
     "hdpe_white": (240, 239, 234),
     "plastic_black": (44, 44, 48),
     "tin": (186, 189, 194),
+    "paper_cream": (236, 227, 210),
 }
 FINISH_ZH = {"glass_clear": "透明玻璃", "glass_amber": "茶色玻璃", "glass_frosted": "磨砂玻璃",
              "pet_clear": "透明 PET", "hdpe_white": "白色 HDPE", "plastic_black": "黑色塑料",
-             "tin": "马口铁"}  # fmt: skip
-CAP_RGB = {"tin": (176, 178, 184), "hdpe_white": (236, 236, 232)}
+             "tin": "马口铁", "paper_cream": "米白纸杯"}  # fmt: skip
+CAP_RGB = {"tin": (176, 178, 184), "hdpe_white": (236, 236, 232), "paper_cream": (235, 226, 208)}
 DEFAULT_CAP_RGB = (36, 36, 40)
 
 Vec3 = tuple[float, float, float]
@@ -107,11 +108,23 @@ def resolve(c: Container | None, dl: Dieline) -> Resolved:
     on = c.on or "body"
     if kind == "cone":
         r1, r2, lh = info["r_bottom"], info["r_top"], info["height"]
-        gap = max(6.0, 0.12 * lh)
-        slope = (r2 - r1) / lh
-        base = {"shape": "taper", "diameter": 2 * (r1 - gap * slope), "top_diameter": 2 * (r2 + gap * slope),
-                "height": lh + 2 * gap, "shoulder": 0.0, "neck_d": 2 * (r2 + gap * slope), "neck_h": 0.0,
-                "cap_d": 2 * (r2 + gap * slope), "cap_h": 0.0, "bottom_r": 0.0, "label_z": gap}  # fmt: skip
+        lid_panel = info.get("lid_panel")
+        if info.get("wrap"):
+            # 整圈锥形纸杯 / 冰淇淋桶：印刷壁面从底到口全覆盖，顶部带套盖（默认米白哑光纸盖，可被 job.container 覆盖）
+            cap_d = float(lid_panel["diameter"]) if lid_panel else (2 * r2 + 4.0)
+            cap_h = max(10.0, 0.16 * lh)
+            base = {"shape": "taper", "diameter": 2 * r1, "top_diameter": 2 * r2,
+                    "height": lh, "shoulder": 0.0, "neck_d": 2 * r2, "neck_h": 0.0,
+                    "cap_d": cap_d, "cap_h": cap_h, "bottom_r": 0.0, "label_z": 0.0}  # fmt: skip
+        else:
+            gap = max(6.0, 0.12 * lh)
+            slope = (r2 - r1) / lh
+            top_d_full = 2 * (r2 + gap * slope)
+            cap_d = float(lid_panel["diameter"]) if lid_panel else top_d_full
+            cap_h = max(10.0, 0.16 * lh) if lid_panel else 0.0
+            base = {"shape": "taper", "diameter": 2 * (r1 - gap * slope), "top_diameter": top_d_full,
+                    "height": lh + 2 * gap, "shoulder": 0.0, "neck_d": top_d_full, "neck_h": 0.0,
+                    "cap_d": cap_d, "cap_h": cap_h, "bottom_r": 0.0, "label_z": gap}  # fmt: skip
     else:
         if kind == "wrap":
             d = float(info["diameter"])
@@ -149,10 +162,11 @@ def resolve(c: Container | None, dl: Dieline) -> Resolved:
     if shape != "taper" and "top_diameter" not in given:
         vals["top_diameter"] = vals["diameter"]
     defaults = [k for k in ("diameter", "height", "label_z") if k not in given]
+    default_finish = "paper_cream" if (kind == "cone" and info.get("wrap")) else "glass_clear"
     return Resolved(
         shape=shape, diameter=vals["diameter"], top_diameter=vals["top_diameter"], height=vals["height"],
         shoulder=vals["shoulder"], neck_d=vals["neck_d"], neck_h=vals["neck_h"], cap_d=vals["cap_d"],
-        cap_h=vals["cap_h"], bottom_r=vals["bottom_r"], finish=c.finish or "glass_clear",
+        cap_h=vals["cap_h"], bottom_r=vals["bottom_r"], finish=c.finish or default_finish,
         label_z=vals["label_z"], angle=c.angle or 0.0, on=on, defaults=defaults,
     )  # fmt: skip
 
@@ -296,9 +310,14 @@ class _Builder:
                 )
 
 
-def _body(rc: Resolved, b: _Builder, n: int) -> None:
+def _body(
+    rc: Resolved,
+    b: _Builder,
+    n: int,
+    cap_rgb_override: tuple[int, int, int] | None = None,
+) -> None:
     rgb = FINISH_RGB.get(rc.finish, FINISH_RGB["glass_clear"])
-    cap_rgb = CAP_RGB.get(rc.finish, DEFAULT_CAP_RGB)
+    cap_rgb = cap_rgb_override or CAP_RGB.get(rc.finish, DEFAULT_CAP_RGB)
     R, Rt, H, br = rc.diameter / 2, rc.top_diameter / 2, rc.height, rc.bottom_r
     prof: list[tuple[float, float]] = [(R - br, 0.0)]
     for k in range(1, 5):  # 瓶底圆角四段
@@ -330,8 +349,16 @@ def _body(rc: Resolved, b: _Builder, n: int) -> None:
     b.revolve(prof, rgb, 0, n)
     if rc.cap_h > 0:
         rc_ = rc.cap_d / 2
-        b.revolve([(rc.neck_d / 2, z), (rc_, z), (rc_, z + rc.cap_h)], cap_rgb, 1, n)
-        b.ring(rc_, z + rc.cap_h, cap_rgb, 1, up=True)
+        if rc.shape == "taper" and rc.shoulder == 0 and rc.neck_h == 0 and rc_ > Rt:
+            # 锥形纸杯 / 冰淇淋桶套盖：向下包住杯口 2.5 mm，顶面平齐
+            skirt_drop = min(2.5, rc.cap_h * 0.25)
+            z_bot = z - skirt_drop
+            z_top = z + rc.cap_h - skirt_drop
+            b.revolve([(Rt, z_bot), (rc_, z_bot), (rc_, z_top)], cap_rgb, 1, n)
+            b.ring(rc_, z_top, cap_rgb, 1, up=True)
+        else:
+            b.revolve([(rc.neck_d / 2, z), (rc_, z), (rc_, z + rc.cap_h)], cap_rgb, 1, n)
+            b.ring(rc_, z + rc.cap_h, cap_rgb, 1, up=True)
     else:
         b.ring(prof[-1][0], z, rgb, 0, up=True)
 
@@ -449,16 +476,18 @@ def _cone_label(
     a_left, a_right = info["a_left"], info["a_right"]
     phi = abs(a_left - a_right)
     sgn = 1.0 if info["apex"] == "below" else -1.0  # 展开图里从左往右，角度是减小（below）还是增大
-    bot_rho, top_rho = info["bottom_rho"], info["top_rho"]
+    bot_rho = info.get("vis_bottom_rho", info["bottom_rho"])
+    top_rho = info.get("vis_top_rho", info["top_rho"])
     r1, r2, lh = info["r_bottom"], info["r_top"], info["height"]
-    full = info["full"]
+    full = float(info["full"] if "full" in info else info["full_phi"])
     overlap = info.get("overlap") or 0.0
     z0 = rc.label_z
     psi0 = math.radians(rc.angle)
+    seam_phi = info.get("seam_phi")
+    if seam_phi is None:
+        seam_phi = overlap / ((info["rho_in"] + info["rho_out"]) / 2)
     # 露在外面那段的中点对着 angle：整圈时是从左端往右 (overlap 角 + 整圈的一半)
-    mid_flat = (
-        (overlap / ((info["rho_in"] + info["rho_out"]) / 2) + full / 2) if info["wrap"] else phi / 2
-    )
+    mid_flat = (seam_phi + full / 2) if info["wrap"] else phi / 2
     strips = max(4, math.ceil(n * phi / (2 * math.pi * k)))
 
     def to3d(t_flat: float, rho: float, lift: float) -> Vec3:
@@ -506,6 +535,58 @@ def _cone_label(
         )
 
 
+def _cone_lid_top(
+    rc: Resolved,
+    lid_info: dict[str, Any],
+    art: np.ndarray,
+    m: _Map,
+    b: _Builder,
+) -> None:
+    """将 label_cone 附带的圆形 lid 面板印刷稿直接贴到 3D 套盖顶面。"""
+    diam = float(lid_info["diameter"])
+    r_lid = diam / 2.0
+    l_cx, l_cy = float(lid_info["cx"]), float(lid_info["cy"])
+    skirt_drop = min(2.5, rc.cap_h * 0.25) if rc.cap_h > 0 else 0.0
+    z_top = rc.height + rc.shoulder + rc.neck_h + rc.cap_h - skirt_drop + LABEL_GAP_MM
+    tw, th = _strip_tex(diam, diam)
+    ss, vv = np.meshgrid((np.arange(tw) + 0.5) / tw, (np.arange(th) + 0.5) / th)
+    dx = (ss - 0.5) * diam
+    dy = (0.5 - vv) * diam
+    psi0 = math.radians(rc.angle)
+    cp, sp = math.cos(psi0), math.sin(psi0)
+    rx = dx * cp - dy * sp
+    ry = dx * sp + dy * cp
+    inside = (rx * rx + ry * ry) <= (r_lid * r_lid)
+    tex = _sample(art, m, l_cx + rx, l_cy + ry, inside)
+    corners = (
+        (b.cx - r_lid, b.cy + r_lid, z_top),
+        (b.cx + r_lid, b.cy + r_lid, z_top),
+        (b.cx + r_lid, b.cy - r_lid, z_top),
+        (b.cx - r_lid, b.cy - r_lid, z_top),
+    )
+    b.add(corners, (0.0, 0.0, 1.0), tex, 4, label="盖顶")
+
+
+def _sample_lid_rim_rgb(
+    lid_info: dict[str, Any], art: np.ndarray, m: _Map
+) -> tuple[int, int, int] | None:
+    """从 lid 面板外圈采样主色用于套盖侧裙，使盖身与印刷盖顶自然一体。"""
+    r_ring = float(lid_info["diameter"]) * 0.46
+    l_cx, l_cy = float(lid_info["cx"]), float(lid_info["cy"])
+    angs = np.linspace(0.0, 2 * math.pi, 48, endpoint=False)
+    xs = l_cx + r_ring * np.cos(angs)
+    ys = l_cy + r_ring * np.sin(angs)
+    h, w = art.shape[:2]
+    px = np.clip(((xs - m.x0) * m.s).astype(np.int64), 0, w - 1)
+    py = np.clip(((m.y1 - ys) * m.s).astype(np.int64), 0, h - 1)
+    samples = art[py, px]
+    opaque = samples[samples[:, 3] > 200]
+    if len(opaque) < 8:
+        return None
+    med = np.median(opaque[:, :3], axis=0).astype(int)
+    return (int(med[0]), int(med[1]), int(med[2]))
+
+
 def container_scene(
     dl: Dieline,
     art: Image.Image,
@@ -518,10 +599,14 @@ def container_scene(
     info = label_info(dl)
     r = rc.r_max + 1
     b = _Builder((r, r))
-    _body(rc, b, segments)
     arr = np.asarray(art.convert("RGBA"))
+    lid_info = info.get("lid_panel") if info["kind"] == "cone" else None
+    cap_rgb_override = _sample_lid_rim_rgb(lid_info, arr, mapping) if lid_info else None
+    _body(rc, b, segments, cap_rgb_override=cap_rgb_override)
     if info["kind"] == "cone":
         _cone_label(rc, info, arr, mapping, b, segments)
+        if lid_info and rc.cap_h > 0:
+            _cone_lid_top(rc, lid_info, arr, mapping, b)
     elif rc.on == "lid" or rc.shape == "square":
         _flat_label(rc, info, arr, mapping, b)
     else:
@@ -531,4 +616,92 @@ def container_scene(
     return box, b.tex
 
 
-__all__ = ["FINISH_ZH", "Resolved", "container_scene", "label_info", "resolve"]
+def _tub_lid_skirt(
+    rc: Resolved,
+    skirt_info: dict[str, Any],
+    art: np.ndarray,
+    m: _Map,
+    b: _Builder,
+    n: int,
+) -> None:
+    """将 paper_tub 的 lid_skirt 盖侧裙条直接环绕贴到 3D 套盖圆柱外壁。"""
+    sx0 = float(skirt_info["x0"])
+    sy0 = float(skirt_info["y0"])
+    sw = float(skirt_info["width"])
+    sh = float(skirt_info["height"])
+    ov = float(skirt_info.get("overlap") or 0.0)
+    vis_w = max(1e-6, sw - ov)
+    r_lid = rc.cap_d / 2.0 + LABEL_GAP_MM
+    skirt_drop = min(2.5, rc.cap_h * 0.25)
+    z_bot = rc.height - skirt_drop
+    z_top = z_bot + rc.cap_h
+    psi0 = math.radians(rc.angle)
+    strips = max(16, n)
+    for i in range(strips):
+        u0, u1 = i / strips, (i + 1) / strips
+        # 居中对齐：u=0.5 对着容器正面 psi0
+        a0 = psi0 + (u0 - 0.5) * 2.0 * math.pi
+        a1 = psi0 + (u1 - 0.5) * 2.0 * math.pi
+        am = (a0 + a1) / 2.0
+
+        def pt(a: float, z: float) -> Vec3:
+            return (b.cx + r_lid * math.sin(a), b.cy - r_lid * math.cos(a), z)
+
+        corners = (pt(a0, z_top), pt(a1, z_top), pt(a1, z_bot), pt(a0, z_bot))
+        normal: Vec3 = (math.sin(am), -math.cos(am), 0.0)
+        seg_w = vis_w / strips
+        tw, th = _strip_tex(seg_w, sh)
+        ss, vv = np.meshgrid((np.arange(tw) + 0.5) / tw, (np.arange(th) + 0.5) / th)
+        xs = sx0 + ov + (u0 + ss * (u1 - u0)) * vis_w
+        ys = sy0 + (1.0 - vv) * sh
+        inside = np.ones_like(xs, dtype=bool)
+        b.add(corners, normal, _sample(art, m, xs, ys, inside), 5, label="盖裙")
+
+
+def tub_scene(
+    dl: Dieline,
+    art: Image.Image,
+    mapping: _Map,
+    container: Container | None = None,
+    segments: int = SEGMENTS,
+) -> tuple[BoxModel, dict[str, Image.Image]]:
+    """锥形纸杯 / 冰淇淋纸桶（paper_tub）3D 模型：满版杯壁 + 套盖顶面 + 可印刷套盖侧裙。"""
+    info: dict[str, Any] = dl.style_meta["tub"]
+    c = container or Container()
+    lid_info = info.get("lid_panel")
+    skirt_info = info.get("lid_skirt_panel")
+    cap_d = float(lid_info["diameter"]) if lid_info else (2.0 * info["r_top"])
+    cap_h = float(info["lid_h"]) if lid_info else 0.0
+    rc = Resolved(
+        shape="taper",
+        diameter=2.0 * info["r_bottom"],
+        top_diameter=2.0 * info["r_top"],
+        height=float(info["height"]),
+        shoulder=0.0,
+        neck_d=2.0 * info["r_top"],
+        neck_h=0.0,
+        cap_d=cap_d,
+        cap_h=cap_h,
+        bottom_r=0.0,
+        finish=c.finish or "paper_cream",
+        label_z=0.0,
+        angle=c.angle or 0.0,
+        on="body",
+        defaults=[],
+    )
+    r = rc.r_max + 1.0
+    b = _Builder((r, r))
+    arr = np.asarray(art.convert("RGBA"))
+    cap_rgb_override = _sample_lid_rim_rgb(lid_info, arr, mapping) if lid_info else None
+    _body(rc, b, segments, cap_rgb_override=cap_rgb_override)
+    _cone_label(rc, info, arr, mapping, b, segments)
+    if lid_info and rc.cap_h > 0:
+        _cone_lid_top(rc, lid_info, arr, mapping, b)
+        if skirt_info:
+            _tub_lid_skirt(rc, skirt_info, arr, mapping, b, segments)
+    box = BoxModel(x=2 * r, y=2 * r, z=rc.total_h + 1, faces=b.faces)
+    box.edge_groups = b.groups
+    return box, b.tex
+
+
+__all__ = ["FINISH_ZH", "Resolved", "container_scene", "label_info", "resolve", "tub_scene"]

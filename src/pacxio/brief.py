@@ -49,6 +49,7 @@ STYLE_EN = {"rte": "reverse tuck end", "ste": "straight tuck end", "snaplock": "
             "label_panel": "self-adhesive product label on a bottle or jar",
             "label_wrap": "self-adhesive wrap-around label going all the way around a cylindrical bottle or jar",
             "label_cone": "self-adhesive wrap label on a tapered cup or conical container",
+            "paper_tub": "tapered paper cup / ice-cream pint tub with a rolled rim, printed slip-on paper lid, and printed lid skirt",
             "pouch_standup": "flexible stand-up pouch (doypack) with a bottom gusset",
             "sachet_3side": "flat three-side-seal flexible sachet",
             "pouch_backseal": "flexible pillow pouch with a vertical back seal (center fin seal)",
